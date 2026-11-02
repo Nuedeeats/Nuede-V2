@@ -105,9 +105,12 @@ try {
   await page.screenshot({ path: path.join(output, "storefront-desktop.png"), fullPage: true });
   console.log("PASS storefront dev server: content, controls, no error overlay or runtime exceptions");
   assert.equal(await page.getByRole("button", { name: "Pause automatic highlights" }).count(), 0, "reduced-motion stops rotation");
+  const highlights = page.getByRole("region", { name: "Nuede highlights" });
+  assert.equal(await highlights.getByRole("link", { name: "Meal plans", exact: true }).getAttribute("href"), "/meal-plans");
   await page.getByRole("button", { name: "Next highlight" }).click();
-  await show(page, page.getByRole("heading", { name: "A little planning. A week of good food." }));
-  assert.equal(await page.getByRole("region", { name: "Nuede highlights" }).getByRole("link", { name: "Build a meal plan", exact: true }).getAttribute("href"), "/planner");
+  await show(page, page.getByRole("heading", { name: "Meal plans, made for your goals." }));
+  assert.equal(await highlights.getByRole("link", { name: "See meal plans", exact: true }).getAttribute("href"), "/meal-plans");
+  assert.equal(await page.locator('a[href="/planner"]').count(), 0, "no homepage link leads to the retired planner");
   const faq = page.locator("summary").first();
   await faq.focus(); await page.keyboard.press("Enter");
   assert.equal(await faq.evaluate((element) => element.parentElement.open), true);
@@ -124,7 +127,8 @@ try {
   await show(page, page.getByText("Enter a name.", { exact: true }));
   assert.equal(feedback.length, 0);
   await page.getByLabel("Name", { exact: false }).fill("Browser Customer");
-  await page.getByLabel("Email", { exact: false }).fill("private@example.com");
+  // Scoped to the field: the footer's "Email Nuede at …" contact link also matches a bare label query.
+  await page.getByRole("textbox", { name: "Email" }).fill("private@example.com");
   await page.getByLabel("Subject", { exact: false }).selectOption("compliment");
   await page.getByLabel("Rating", { exact: false }).selectOption("5");
   await page.getByLabel("Written feedback", { exact: false }).fill("Great meal. <script>window.feedbackXss=true</script>");

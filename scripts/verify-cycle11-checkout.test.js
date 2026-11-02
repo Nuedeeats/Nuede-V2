@@ -101,6 +101,15 @@ test("Cycle 11 historical mock adapter remains isolated after the Cycle 14 Payst
   assert.doesNotMatch(page, /paystack\.co|PAYSTACK_SECRET_KEY|\.from\(["'](?:orders|order_items|payments)/i);
 });
 
+test("meal-plan checkout is coming soon and basket checkout is the only orderable source", async () => {
+  const page = await read("apps/storefront/src/pages/CheckoutPage.jsx");
+  const comingSoon = page.indexOf("if (source === CHECKOUT_SOURCE.mealPlan) return");
+  assert.ok(comingSoon > -1 && comingSoon < page.indexOf("<form"), "meal-plan source renders before any checkout form");
+  assert.match(page, /title="Meal plans are coming soon"/);
+  assert.match(page, /Add meals to your basket from the menu/);
+  assert.doesNotMatch(page, /Review meal plan|Return to meal planner|storefrontPaths\.planner/);
+});
+
 test("Cycle 11 keeps live queries centralized and admin updates narrowly authorized", async () => {
   const api = await read("apps/storefront/src/features/checkout/api/checkoutApi.js");
   const page = await read("apps/storefront/src/pages/CheckoutPage.jsx");

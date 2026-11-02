@@ -28,4 +28,12 @@ assert.ok(firstProductSlug, "sitemap contains a product route");
 const productHtml = await readFile(path.join(dist, "menu", firstProductSlug, "index.html"), "utf8");
 for (const pattern of [/application\/ld\+json/, /"@type":"Product"/, /"availability":"https:\/\/schema\.org\//, /Add to basket/, /<h1/]) assert.match(productHtml, pattern);
 assert.match(await readFile(path.join(dist, "404.html"), "utf8"), /noindex,follow/);
+// Fixed meal plans launch as a prerendered "Coming soon" page; /planner remains a
+// non-prerendered noindex shell so old links load and redirect client-side.
+const mealPlans = await readFile(path.join(dist, "meal-plans", "index.html"), "utf8");
+assert.match(mealPlans, /Meal plans · Coming soon/);
+for (const name of ["Nuede Lean", "Nuede Build", "Nuede Gain", "Nuede Balance", "Nuede Nourish"]) assert.match(mealPlans, new RegExp(`>${name}</h2>`), `meal plans page lists ${name}`);
+assert.match(mealPlans, /href="\/menu"/);
+assert.doesNotMatch(mealPlans, /href="\/planner"|source=meal-plan|Build your meal plan/);
+assert.match(await readFile(path.join(dist, "planner", "index.html"), "utf8"), /noindex,follow/);
 console.log(`Cycle 19 generated SEO verification passed for ${productDirectories.length} product routes.`);

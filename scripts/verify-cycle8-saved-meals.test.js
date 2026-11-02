@@ -105,5 +105,8 @@ test("Cycle 8 remains separate from customer accounts, planner state, and a favo
   const schema = await read("supabase/migrations/20260831000100_create_database_foundation.sql");
   assert.match(layout, /SavedMealsProvider/);
   assert.doesNotMatch(`${page}\n${layout}`, /customerAuth|PlannerProvider/);
+  // The custom planner is retired, so Clear All refers only to the basket.
+  assert.match(page, /Your basket won't be affected\./);
+  assert.doesNotMatch(page, /meal plan/i);
   assert.doesNotMatch(schema, /create table public\.(favorites|saved_meals)/i);
 });

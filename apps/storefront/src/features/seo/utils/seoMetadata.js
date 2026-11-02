@@ -8,11 +8,11 @@ export const NOINDEX_PATHS = Object.freeze(["/saved", "/planner", "/checkout", "
 const routeMetadata = {
   "/": [seoConfig.defaultTitle, seoConfig.defaultDescription],
   "/menu": ["Prepared Meals in Abuja | Nuede Menu", "Browse Nuede's current prepared-meal menu in Abuja, with live availability, prices, nutrition, meal options, and eligible add-ons."],
-  "/meal-plans": ["Meal Plans in Abuja | Build Your Nuede Meal Plan", "Plan 2–7 days of Nuede meals in Abuja, compare nutrition across your selections, and continue through the existing secure checkout."],
+  "/meal-plans": ["Goal-Based Meal Plans in Abuja | Coming Soon | Nuede", "Nuede's five goal-based meal plans are coming soon to Abuja. Tell us your goal and any allergies for a recommendation, and order individual prepared meals from the menu today."],
   "/high-protein-meals": ["High-Protein Prepared Meals in Abuja | Nuede", "Explore Nuede meals whose published nutrition currently provides at least 30g of protein per displayed meal selection."],
   "/delivery/abuja": ["Prepared Meal Delivery in Abuja | Nuede", "Learn how Nuede prepared-meal delivery works in Abuja, then confirm the currently available area and delivery fee at checkout."],
-  "/about": ["About Nuede | Prepared Meals in Abuja", "Learn how Nuede brings prepared meals, practical nutrition information, and flexible meal planning together for customers in Abuja."],
-  "/faq": ["Nuede FAQs | Ordering, Meal Plans & Delivery", "Find clear answers about Nuede delivery in Abuja, meal customization, nutrition, meal planning, payment, and ordering."],
+  "/about": ["About Nuede | Prepared Meals in Abuja", "Learn how Nuede brings prepared meals and practical nutrition information together for customers in Abuja, with goal-based meal plans coming soon."],
+  "/faq": ["Nuede FAQs | Ordering, Meal Plans & Delivery", "Find clear answers about Nuede delivery in Abuja, meal customization, nutrition, payment, ordering, and our goal-based meal plans coming soon."],
   "/contact": ["Contact Nuede | Prepared Meals in Abuja", "Use Nuede's verified, configured contact options for prepared-meal questions, ordering support, feedback, or delivery enquiries in Abuja."],
 };
 

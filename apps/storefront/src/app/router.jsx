@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { LoadingState } from "../components/ui/FeedbackStates.jsx";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 import { StorefrontLayout } from "../components/layout/StorefrontLayout.jsx";
 const CheckoutPage = lazy(() => import("../pages/CheckoutPage.jsx").then((module) => ({ default: module.CheckoutPage })));
@@ -11,7 +11,6 @@ import { NotFoundPage } from "../pages/NotFoundPage.jsx";
 import { ProductPage } from "../pages/ProductPage.jsx";
 import { AboutPage, ContactPage, DeliveryAbujaPage, FaqPage, HighProteinMealsPage, MealPlansPage } from "../pages/SeoLandingPages.jsx";
 const PaymentPage = lazy(() => import("../pages/PaymentPage.jsx").then((module) => ({ default: module.PaymentPage })));
-const PlannerPage = lazy(() => import("../pages/PlannerPage.jsx").then((module) => ({ default: module.PlannerPage })));
 import { SavedPage } from "../pages/SavedPage.jsx";
 
 /** Shared route tree used by the browser and the Vite prerender entry. */
@@ -29,7 +28,8 @@ export function StorefrontRoutes() {
       <Route path="faq" element={<FaqPage />} />
       <Route path="contact" element={<ContactPage />} />
       <Route path="saved" element={<SavedPage />} />
-      <Route path="planner" element={<Suspense fallback={<LoadingState title="Loading page" message="Preparing your meals." />}><PlannerPage /></Suspense>} />
+      {/* The custom planner is retired; old links land on the fixed meal plans page. */}
+      <Route path="planner" element={<Navigate replace to="/meal-plans" />} />
       <Route path="checkout" element={<Suspense fallback={<LoadingState title="Loading page" message="Preparing your meals." />}><CheckoutPage /></Suspense>} />
       <Route path="payment" element={<Suspense fallback={<LoadingState title="Loading page" message="Preparing your meals." />}><PaymentPage /></Suspense>} />
       <Route path="*" element={<NotFoundPage />} />

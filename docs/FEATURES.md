@@ -1,5 +1,11 @@
 # Feature authority and roadmap
 
+## Fixed meal plans — Cycle 1: launch-safe "Coming soon"
+
+The client approved replacing the customer-built 2–7 day planner (feature 10) with five fixed, admin-managed meal plans and a goal-and-allergy recommendation quiz on 2 November 2026. [MEAL-PLANS.md](MEAL-PLANS.md) is the build specification.
+
+Cycle 1 is storefront-only. `/meal-plans` shows a "Coming soon" page with the five plans (Nuede Lean, Build, Gain, Balance and Nourish), each with the client's goal and verbatim description, and an "In the meantime" link to the menu. It shows no prices, order buttons or email capture. `/planner` redirects to `/meal-plans`, and `/checkout?source=meal-plan` renders a coming-soon state instead of the checkout form, so no meal-plan order can be submitted. The hero, homepage tile, About paragraph, FAQ, About and Delivery pages, Saved Meals dialog and SEO descriptions no longer describe the custom planner. The menu, basket, cart checkout, Paystack and WhatsApp flows are unchanged. The planner source files remain on disk, unrouted, until Cycle 5 deletes them.
+
 ## Cycle 19 — SEO, discovery, and crawlability
 
 The existing storefront now exposes stable live product URLs and focused meal-plan, high-protein, Abuja-delivery, About, FAQ, and Contact pages without a redesign. Vite build-time prerendering produces meaningful initial HTML, centralized route metadata, canonicals, truthful JSON-LD, sitemap and robots assets. Product IDs remain commerce identity; slugs are public routing identity with database-backed history. Utility routes are noindex, admin isolation is preserved, and filesystem routing improves direct-request 404 behavior. See [SEO.md](SEO.md) and the Cycle 19 table in [TRACEABILITY.md](TRACEABILITY.md).

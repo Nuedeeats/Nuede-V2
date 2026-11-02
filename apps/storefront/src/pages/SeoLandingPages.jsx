@@ -1,22 +1,19 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, CalendarDays, MapPin, Salad, Utensils } from "lucide-react";
+import { ArrowRight, MapPin, Target, Utensils } from "lucide-react";
 import { productPath, storefrontPaths } from "../app/routePaths.js";
 import { Container } from "../components/layout/Container.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/FeedbackStates.jsx";
-import { PageHeader, SectionHeading } from "../components/ui/Surface.jsx";
-import { faqs, getContactContent, nutritionDisclaimer } from "../features/content/config/storefrontContent.js";
+import { Badge, PageHeader, SectionHeading } from "../components/ui/Surface.jsx";
+import { faqs, getContactContent, mealPlanPreviews, nutritionDisclaimer } from "../features/content/config/storefrontContent.js";
 import { MenuProductCard } from "../features/menu/components/MenuProductCard.jsx";
 import { useMenu } from "../features/menu/hooks/useMenu.js";
 
 function Page({ children }) { return <Container className="py-10 sm:py-14 lg:py-18">{children}</Container>; }
 
+/** Renders the launch-safe "Coming soon" preview of the five fixed meal plans; it offers no ordering. */
 export function MealPlansPage() {
-  return <Page><PageHeader eyebrow="Meal plans" title="Bring a few good days together." description="Build a flexible 2–7 day plan from the current Nuede menu and review nutrition before checkout." /><div className="mt-10 grid gap-5 md:grid-cols-3">{[
-    [CalendarDays, "Choose 2–7 days", "Set the plan length that fits your week."],
-    [Utensils, "Fill your meal slots", "Choose from live, currently orderable Nuede meals."],
-    [Salad, "Review nutrition", "See the available calories and macros across your plan."],
-  ].map(([Icon, title, text]) => <section key={title} className="rounded-card border border-line bg-surface p-6"><Icon className="size-6 text-brand-700" aria-hidden="true" /><h2 className="mt-4 font-display text-2xl text-brand-950">{title}</h2><p className="mt-2 text-sm leading-7 text-muted">{text}</p></section>)}</div><p className="mt-8 max-w-3xl text-sm leading-7 text-muted">Plans use the same live products, variants, add-ons, prices, and checkout as the rest of Nuede. Availability and delivery options are confirmed through the existing ordering flow.</p><Button to={storefrontPaths.planner} size="large" className="mt-6">Build your meal plan <ArrowRight className="size-4" /></Button></Page>;
+  return <Page><PageHeader eyebrow="Meal plans · Coming soon" title="Meal plans built around your goals." description="Tell us your goal and any allergies, and we'll recommend the plan that suits you." /><ul className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3" aria-label="Upcoming Nuede meal plans">{mealPlanPreviews.map((plan) => <li key={plan.name} className="flex flex-col rounded-card border border-line bg-surface p-6"><Badge>Coming soon</Badge><h2 className="mt-4 font-display text-2xl text-brand-950">{plan.name}</h2><p className="mt-2 flex items-start gap-2 text-sm font-semibold text-brand-700"><Target className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span><span className="sr-only">Goal: </span>{plan.goal}</span></p><p className="mt-3 text-sm leading-7 text-muted">{plan.description}</p></li>)}</ul><section className="mt-10 rounded-card border border-line bg-brand-950 p-6 text-white sm:p-8" aria-labelledby="meal-plans-meantime-title"><Utensils className="size-7 text-brand-pale-yellow" aria-hidden="true" /><h2 id="meal-plans-meantime-title" className="mt-4 font-display text-3xl">In the meantime</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-white/80">Our meal plans are being prepared. You can order individual prepared meals from the menu today.</p><Button to={storefrontPaths.menu} variant="inverse" size="large" className="mt-6">View the menu <ArrowRight className="size-4" aria-hidden="true" /></Button></section></Page>;
 }
 
 export function HighProteinMealsPage() {
@@ -25,11 +22,11 @@ export function HighProteinMealsPage() {
 }
 
 export function DeliveryAbujaPage() {
-  return <Page><PageHeader eyebrow="Delivery in Abuja" title="Prepared meals delivered across available Abuja areas." description="Choose your delivery area at checkout to see its current availability and fee before placing an order." /><section className="mt-10 max-w-3xl rounded-card border border-line bg-surface p-6 sm:p-8"><MapPin className="size-7 text-brand-700" aria-hidden="true" /><h2 className="mt-4 font-display text-3xl text-brand-950">How delivery works</h2><ol className="mt-5 list-decimal space-y-3 pl-5 text-sm leading-7 text-muted"><li>Choose and customize meals from the live menu, or build a meal plan.</li><li>Review your basket and continue to checkout.</li><li>Select one of the currently available delivery areas to see the authoritative fee.</li><li>Choose an enabled payment method and place your order.</li></ol><p className="mt-5 text-sm leading-7 text-muted">Nuede does not publish unverified neighbourhood coverage or a fixed delivery fee on this page. The current checkout options remain authoritative.</p><Button to={storefrontPaths.menu} className="mt-6">Choose a meal</Button></section></Page>;
+  return <Page><PageHeader eyebrow="Delivery in Abuja" title="Prepared meals delivered across available Abuja areas." description="Choose your delivery area at checkout to see its current availability and fee before placing an order." /><section className="mt-10 max-w-3xl rounded-card border border-line bg-surface p-6 sm:p-8"><MapPin className="size-7 text-brand-700" aria-hidden="true" /><h2 className="mt-4 font-display text-3xl text-brand-950">How delivery works</h2><ol className="mt-5 list-decimal space-y-3 pl-5 text-sm leading-7 text-muted"><li>Choose and customize meals from the live menu.</li><li>Review your basket and continue to checkout.</li><li>Select one of the currently available delivery areas to see the authoritative fee.</li><li>Choose an enabled payment method and place your order.</li></ol><p className="mt-5 text-sm leading-7 text-muted">Nuede does not publish unverified neighbourhood coverage or a fixed delivery fee on this page. The current checkout options remain authoritative.</p><Button to={storefrontPaths.menu} className="mt-6">Choose a meal</Button></section></Page>;
 }
 
 export function AboutPage() {
-  return <Page><PageHeader eyebrow="About Nuede" title="Food for the way you live." description="Prepared meals and practical nutrition information for everyday life in Abuja." /><div className="mt-10 grid gap-10 lg:grid-cols-2"><SectionHeading eyebrow="Our approach" title="Clear choices, thoughtfully prepared." description="Nuede brings prepared meals and practical nutrition together. Explore the live menu, compare available nutrition, customize eligible meals, or bring several days together in a meal plan." /><div className="space-y-4 text-base leading-8 text-muted"><p>We believe choosing food should be a pleasure, with enough information to find what works for your appetite and your day.</p><p>Prices, availability, variants, add-ons, delivery areas, and payment options stay connected to Nuede's live ordering system rather than being duplicated as marketing claims.</p><Button to={storefrontPaths.menu}>Explore the menu</Button></div></div></Page>;
+  return <Page><PageHeader eyebrow="About Nuede" title="Food for the way you live." description="Prepared meals and practical nutrition information for everyday life in Abuja." /><div className="mt-10 grid gap-10 lg:grid-cols-2"><SectionHeading eyebrow="Our approach" title="Clear choices, thoughtfully prepared." description="Nuede brings prepared meals and practical nutrition together. Explore the live menu, compare available nutrition and customize eligible meals. Goal-based meal plans are coming soon." /><div className="space-y-4 text-base leading-8 text-muted"><p>We believe choosing food should be a pleasure, with enough information to find what works for your appetite and your day.</p><p>Prices, availability, variants, add-ons, delivery areas, and payment options stay connected to Nuede's live ordering system rather than being duplicated as marketing claims.</p><Button to={storefrontPaths.menu}>Explore the menu</Button></div></div></Page>;
 }
 
 export function FaqPage() {

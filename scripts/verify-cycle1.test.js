@@ -24,6 +24,13 @@ test("Cycle 1 storefront routes are declared exactly", () => {
   assert.deepEqual([...storefrontRouteList].sort(), ["/", "/checkout", "/menu", "/payment", "/planner", "/saved"]);
 });
 
+test("the retired /planner route redirects to the fixed meal plans page", async () => {
+  // /planner stays in the route contract so old links resolve, but it now only redirects.
+  const router = await readFile(path.join(repositoryRoot, "apps/storefront/src/app/router.jsx"), "utf8");
+  assert.match(router, /<Route path="planner" element=\{<Navigate replace to="\/meal-plans" \/>\} \/>/);
+  assert.doesNotMatch(router, /PlannerPage/);
+});
+
 test("Cycle 1 admin routes are declared exactly", () => {
   assert.deepEqual([...adminRouteList].sort(), ["/analytics", "/dashboard", "/delivery", "/feedback", "/login", "/menu", "/orders", "/settings", "/testimonials"]);
 });

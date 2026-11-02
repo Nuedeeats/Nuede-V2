@@ -1,5 +1,11 @@
 # Nuede V2 architecture
 
+## Fixed meal plans (approved 2 November 2026)
+
+The client approved fixed meal plans on 2 November 2026. Five admin-managed plans, recommended from a customer's goal and declared allergies, replace the Cycle 10 customer-built planner. This is an approved change to the frozen planner decision; [MEAL-PLANS.md](MEAL-PLANS.md) defines the five delivery cycles.
+
+Meal-plan Cycle 1 changes presentation only. The storefront `planner` route renders `<Navigate replace to="/meal-plans" />` and no longer lazy-loads `PlannerPage`. `storefrontPaths.planner` stays in the route manifest, `NOINDEX_PATHS` and the build's non-prerendered list so old links still load and redirect. `/meal-plans` is a prerendered "Coming soon" page fed by the display-only `mealPlanPreviews` constant in `features/content/config/storefrontContent.js`. `CheckoutPage` returns a coming-soon state for `source=meal-plan` before any form renders, and loads delivery and payment data only for basket checkout. No database, Edge Function, shared-package or admin code changed. Server authority over prices and orders is unchanged.
+
 ## Cycle 19 — SEO without a framework migration
 
 The storefront now has a build-only Vite SSR/prerender entry over the shared React Router tree. It seeds the existing normalized Supabase menu query into an isolated TanStack Query client, renders indexable HTML, and hydrates the same snapshot in the browser before live refresh resumes. Central SEO helpers own metadata, structured data, sitemap, robots, indexability, and canonical URL generation. Static route files replace the storefront catch-all rewrite so unknown direct requests can remain genuine hosting-level 404s. Commerce identity, pricing authority, RLS, checkout, and the independent admin app are unchanged. See [SEO.md](SEO.md).
@@ -56,7 +62,7 @@ Shared packages must remain independent of React and application routing unless 
 
 Each application owns a separate React Router tree.
 
-Storefront routes are `/`, `/menu`, `/saved`, `/planner`, `/checkout`, and `/payment`. The storefront root layout owns the header, desktop/mobile navigation, basket entry point, main landmark, notifications, and footer. About, FAQ, and Contact are homepage anchors until the Cycle 17 content work justifies any dedicated route.
+Storefront routes are `/`, `/menu`, `/saved`, `/planner`, `/checkout`, and `/payment`. (Since 2 November 2026, `/planner` only redirects to `/meal-plans`; see Fixed meal plans above.) The storefront root layout owns the header, desktop/mobile navigation, basket entry point, main landmark, notifications, and footer. About, FAQ, and Contact are homepage anchors until the Cycle 17 content work justifies any dedicated route.
 
 Admin routes are `/login`, `/dashboard`, `/menu`, `/orders`, `/analytics`, `/delivery`, `/testimonials`, `/feedback`, and `/settings`. Login renders outside the operational layout. The remaining routes use the admin sidebar, top bar, mobile navigation, and content canvas. There are deliberately no auth guards in Cycle 1.
 

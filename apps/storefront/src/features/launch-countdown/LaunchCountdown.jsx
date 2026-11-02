@@ -18,7 +18,8 @@ export function LaunchCountdown() {
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">A date for your diary</p>
         <h2 id={headingId} className="launch-countdown-heading mt-3 font-display text-2xl font-semibold text-brand-950 sm:text-3xl">{complete ? "Welcome to Nuede" : "Nuede website officially launches in"}</h2>
-        <p className="mt-3 text-sm leading-6 text-muted">{launchConfig.label}</p>
+        {/* Muted grey fails WCAG AA (4.37:1) on the brand-100 band; this keeps a secondary tone above 4.5:1. */}
+        <p className="mt-3 text-sm leading-6 text-brand-950/80">{launchConfig.label}</p>
         <p className="sr-only">{summary}</p>
       </div>
       <div className="launch-countdown-display">

@@ -116,7 +116,7 @@ export function SavedPage() {
           </>
         )}
       >
-        <p className="text-sm leading-6 text-muted">Your basket and meal plan won't be affected.</p>
+        <p className="text-sm leading-6 text-muted">Your basket won't be affected.</p>
       </Dialog>
     </Container>
   );

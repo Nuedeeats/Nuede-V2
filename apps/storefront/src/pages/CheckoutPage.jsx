@@ -30,9 +30,9 @@ import { calculatePlannerSummary } from "../features/planner/utils/plannerHydrat
 const emptyList = Object.freeze([]);
 const defaultValues = Object.freeze({ fullName: "", phone: "", email: "", address: "", landmark: "", deliveryZoneId: "", paymentMethod: "" });
 
-/** Renders navigation back to the cart or planner that initiated checkout. */
-function SourceActions({ source }) {
-  return <div className="flex flex-wrap justify-center gap-3"><Button to={source === CHECKOUT_SOURCE.mealPlan ? storefrontPaths.planner : storefrontPaths.menu}>{source === CHECKOUT_SOURCE.mealPlan ? "Return to meal planner" : "Return to menu"}</Button>{!source ? <Button variant="secondary" to={`${storefrontPaths.checkout}?source=meal-plan`}>Review meal plan</Button> : null}</div>;
+/** Renders navigation back to the menu when basket checkout cannot continue. */
+function SourceActions() {
+  return <div className="flex flex-wrap justify-center gap-3"><Button to={storefrontPaths.menu}>Return to menu</Button></div>;
 }
 
 /** Chooses the most useful source-level checkout blocking message. */
@@ -46,12 +46,15 @@ function sourceProblem(source, cartCount, plannerCount) {
 export function CheckoutPage() {
   const [searchParams] = useSearchParams();
   const source = parseCheckoutSource(searchParams.get("source"));
+  // Fixed meal plans are not yet orderable, so only basket checkout loads
+  // delivery and payment data; the meal-plan source renders "Coming soon".
+  const checkoutAvailable = source === CHECKOUT_SOURCE.cart;
   const cart = useCart();
   const planner = usePlanner();
   const menuQuery = useMenu();
-  const deliveryQuery = useDeliveryZones(Boolean(source));
-  const settingsQuery = useCheckoutSettings(Boolean(source));
-  useCheckoutRealtime(Boolean(source));
+  const deliveryQuery = useDeliveryZones(checkoutAvailable);
+  const settingsQuery = useCheckoutSettings(checkoutAvailable);
+  useCheckoutRealtime(checkoutAvailable);
   const [notice, setNotice] = useState("");
   const [domainIssues, setDomainIssues] = useState([]);
   const [paystackReady, setPaystackReady] = useState(null);
@@ -106,7 +109,7 @@ export function CheckoutPage() {
     // Lock both React state and the form node before awaiting. This narrows the
     // double-submit window that exists before React commits a disabled state.
     const submittedForm = event?.currentTarget;
-    if (submissionLocked || submittedForm?.dataset.orderSubmissionLocked === "true") return;
+    if (!checkoutAvailable || submissionLocked || submittedForm?.dataset.orderSubmissionLocked === "true") return;
     if (submittedForm) submittedForm.dataset.orderSubmissionLocked = "true";
     setSubmissionLocked(true);
     setDomainIssues([]);
@@ -204,11 +207,12 @@ export function CheckoutPage() {
   if (paystackReady) return <Container className="py-10 sm:py-14 lg:py-18"><PaystackCheckoutReady payment={paystackReady} priceChanged={paystackReady.priceChanged} /></Container>;
   if (paystackFailure) return <Container className="py-10 sm:py-14 lg:py-18"><section id="paystack-initialization-failed" tabIndex="-1" className="rounded-card border border-red-200 bg-red-50 p-6 outline-none sm:p-8" role="alert"><h1 className="font-display text-4xl text-brand-950">We couldn't open Paystack.</h1><p className="mt-4 max-w-2xl leading-7 text-danger">We saved order <strong>{paystackFailure.orderReference}</strong>, but your payment isn't confirmed yet. Check your payment status before trying again.</p><Button className="mt-6" to={`${storefrontPaths.payment}?reference=${encodeURIComponent(paystackFailure.paymentReference)}`} variant="secondary">Check payment status</Button></section></Container>;
   if (handoff) return <Container className="py-10 sm:py-14 lg:py-18"><WhatsappOrderCreated order={handoff} /></Container>;
-  if (!source) return <Container className="py-12 sm:py-16"><EmptyState title="Choose what you'd like to check out" message="Continue with your basket, or review your meal plan before placing your order." action={<SourceActions source={null} />} /></Container>;
+  if (source === CHECKOUT_SOURCE.mealPlan) return <Container className="py-12 sm:py-16"><EmptyState title="Meal plans are coming soon" message="Our five goal-based meal plans aren't available to order yet. You can see what's on the way, or order individual meals from the menu now." action={<div className="flex flex-wrap justify-center gap-3"><Button to={storefrontPaths.mealPlans}>See meal plans</Button><Button variant="secondary" to={storefrontPaths.menu}>View menu</Button></div>} /></Container>;
+  if (!source) return <Container className="py-12 sm:py-16"><EmptyState title="Your basket is ready when you are" message="Add meals to your basket from the menu, then open your basket to continue to checkout." action={<SourceActions />} /></Container>;
   if (menuQuery.isPending) return <Container className="py-12 sm:py-16"><LoadingState title="Checking your order" message="We're checking your meals, prices, availability, and nutrition." /></Container>;
   if (menuQuery.isError) return <Container className="py-12 sm:py-16"><ErrorState title="We couldn't review your order" message="Your selections are still here. Check your connection and try again." action={<Button onClick={() => menuQuery.refetch()}>Try again</Button>} /></Container>;
   const emptyProblem = sourceProblem(source, cart.items.length, plannerSummary.selectedMealCount);
-  if (emptyProblem) return <Container className="py-12 sm:py-16"><EmptyState {...emptyProblem} action={<SourceActions source={source} />} /></Container>;
+  if (emptyProblem) return <Container className="py-12 sm:py-16"><EmptyState {...emptyProblem} action={<SourceActions />} /></Container>;
 
   return (
     <Container className="py-10 pb-44 sm:py-14 sm:pb-36 lg:pb-20 lg:py-18">

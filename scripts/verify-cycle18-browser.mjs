@@ -278,46 +278,37 @@ try {
     await page.getByRole("button", { name: "Remove", exact: true }).click();
     await page.getByRole("heading", { name: "Your basket is empty", exact: true }).waitFor();
     await page.keyboard.press("Escape");
+    // Fixed meal plans are "Coming soon": the old planner redirects and the
+    // meal-plan checkout source cannot reach the order form.
     await page.goto(`${storefront}/planner`);
-    for (const days of [2, 3, 4, 5, 6, 7]) {
-      await page.getByRole("button", { name: `${days} days`, exact: true }).click();
-      assert.equal(await page.getByRole("button", { name: `${days} days`, exact: true }).getAttribute("aria-pressed"), "true");
-    }
-    await page.getByRole("button", { name: "2 days", exact: true }).click();
-    await page.locator(`[data-planner-product="${meal.id}"]`).getByRole("button", { name: "Quick add", exact: true }).click();
-    await page.getByRole("button", { name: "Replace", exact: true }).click();
-    await page.locator(`[data-planner-product="${grouped.id}"]`).getByRole("button", { name: "Choose for slot", exact: true }).click();
-    await page.getByRole("radio", { name: /QA rice option/ }).check();
-    await page.locator("dialog[open]").getByRole("button", { name: /Place in/ }).click();
-    await page.getByRole("button", { name: "Remove", exact: true }).click();
-    reports.push("planner 2–7 day selection, replace and remove");
+    await page.waitForURL(`${storefront}/meal-plans`);
+    await page.getByRole("heading", { name: "Meal plans built around your goals.", exact: true }).waitFor();
+    for (const name of ["Nuede Lean", "Nuede Build", "Nuede Gain", "Nuede Balance", "Nuede Nourish"]) await page.getByRole("heading", { name, exact: true }).waitFor();
+    assert.equal(await page.getByRole("main").getByRole("button").count(), 0, "meal plans page has no order buttons");
+    assert.equal(await page.getByRole("main").getByRole("link", { name: "View the menu", exact: true }).getAttribute("href"), "/menu");
+    await check(page, "meal plans coming soon");
+    await page.goto(`${storefront}/checkout?source=meal-plan`);
+    await page.getByRole("heading", { name: "Meal plans are coming soon", exact: true }).waitFor();
+    assert.equal(await page.locator("form").count(), 0, "meal-plan checkout renders no order form");
+    await check(page, "meal-plan checkout coming soon");
+    reports.push("planner redirect, meal plans coming soon, and blocked meal-plan checkout");
   }
 
-  for (const scenario of (layoutOnly ? [] : ["standard-whatsapp", "standard-paystack", "grouped-paystack", "plan-whatsapp", "plan-paystack"])) {
-    const plan = scenario.startsWith("plan"); const groupedFlow = scenario.startsWith("grouped"); const method = scenario.endsWith("paystack") ? "paystack" : "whatsapp";
-    await page.goto(`${storefront}/${plan ? "planner" : "menu"}`);
-    if (plan) {
-      await page.getByRole("button", { name: "2 days", exact: true }).click();
-      await page.locator(`[data-planner-product="${meal.id}"]`).getByRole("button", { name: "Quick add", exact: true }).click();
-      await page.locator(`[data-planner-product="${grouped.id}"]`).getByRole("button", { name: "Quick add", exact: true }).click();
-      await addGrouped(page, "Add to next empty slot");
-      await page.reload(); await page.getByRole("link", { name: "Continue to checkout", exact: true }).waitFor();
-      await check(page, `${scenario} persisted planner`);
-      await page.getByRole("link", { name: "Continue to checkout", exact: true }).click();
-    } else {
-      if (groupedFlow) {
-        await page.getByRole("button", { name: "Choose QA grouped bowl", exact: true }).click();
-        for (const width of [320, 390]) { await page.setViewportSize({ width, height: 900 }); await check(page, `grouped configuration dialog ${width}`); }
-        await page.setViewportSize({ width: 1440, height: 1000 }); await addGrouped(page);
-      }
-      else { await page.getByRole("button", { name: "Customize QA standard meal", exact: true }).click(); await page.getByRole("button", { name: "Add to basket", exact: true }).click(); }
-      await page.reload();
-      await page.getByRole("button", { name: /Open basket, 1 item/ }).click();
-      await check(page, `${scenario} persisted basket`);
-      await page.getByRole("link", { name: /checkout/i }).last().click();
+  for (const scenario of (layoutOnly ? [] : ["standard-whatsapp", "standard-paystack", "grouped-paystack"])) {
+    const groupedFlow = scenario.startsWith("grouped"); const method = scenario.endsWith("paystack") ? "paystack" : "whatsapp";
+    await page.goto(`${storefront}/menu`);
+    if (groupedFlow) {
+      await page.getByRole("button", { name: "Choose QA grouped bowl", exact: true }).click();
+      for (const width of [320, 390]) { await page.setViewportSize({ width, height: 900 }); await check(page, `grouped configuration dialog ${width}`); }
+      await page.setViewportSize({ width: 1440, height: 1000 }); await addGrouped(page);
     }
+    else { await page.getByRole("button", { name: "Customize QA standard meal", exact: true }).click(); await page.getByRole("button", { name: "Add to basket", exact: true }).click(); }
+    await page.reload();
+    await page.getByRole("button", { name: /Open basket, 1 item/ }).click();
+    await check(page, `${scenario} persisted basket`);
+    await page.getByRole("link", { name: /checkout/i }).last().click();
     await fillCheckout(page, method); await check(page, `${scenario} checkout`);
-    if (groupedFlow || scenario === "plan-paystack") {
+    if (groupedFlow) {
       for (const width of [320, 390, 768, 1024, 1440]) { await page.setViewportSize({ width, height: 900 }); await check(page, `${scenario} filled checkout ${width}`, { axe: width === 320 || width === 1440 }); }
       await page.screenshot({ path: path.join(output, `${scenario}-checkout.png`), fullPage: true });
     }
@@ -337,8 +328,7 @@ try {
     }
     assert.equal(orders.length, before + 1);
     const order = orders.at(-1);
-    assert.equal(order.total_kobo, (plan ? 1900000 : groupedFlow ? 1100000 : 800000) + 200000);
-    if (plan) assert.ok(order.order_items.every((item) => item.scheduled_for && item.meal_slot));
+    assert.equal(order.total_kobo, (groupedFlow ? 1100000 : 800000) + 200000);
     await adminPage.goto(`${admin}/orders/${order.order_reference}`);
     await adminPage.getByRole("button", { name: "Mark Confirmed", exact: true }).waitFor();
     await check(adminPage, `${scenario} admin snapshots`);
@@ -351,16 +341,17 @@ try {
   if (layoutOnly) {
     for (let i=0;i<3;i++) await createOrder({ orderType: "cart", customer: { fullName: "QA customer", phone: "08000000000", email: "qa@example.com", address: "18 QA Street", landmark: "" }, deliveryZoneId: zone.id, paymentMethod: "whatsapp", items: [{ productId: meal.id, variantId: null, addonIds: [], quantity: 1 }] }, null);
   }
-  if (!layoutOnly) assert.equal(payloads.length, 5);
+  if (!layoutOnly) assert.equal(payloads.length, 3);
+  assert.ok(payloads.every((p) => p.orderType === "cart"), "no meal-plan order can be submitted while plans are coming soon");
   assert.ok(payloads.every((p) => !JSON.stringify(p).includes("price")), "browser submits IDs, never pricing authority");
-  if (!layoutOnly) assert.equal(analytics().summary.paid_orders, 3);
-  if (!layoutOnly) assert.equal(analytics().summary.revenue_kobo, "4400000");
+  if (!layoutOnly) assert.equal(analytics().summary.paid_orders, 2);
+  if (!layoutOnly) assert.equal(analytics().summary.revenue_kobo, "2300000");
   await page.goto(`${storefront}/payment?status=success&reference=fake`); await page.getByRole("heading", { name: "This payment link isn't valid" }).waitFor();
   assert.equal(await page.getByRole("heading", { name: "Payment confirmed" }).count(), 0);
   for (const width of [320, 390, 768, 1024, 1440]) {
     console.log(`Checking full route matrix at ${width}px`);
     await page.setViewportSize({ width, height: 900 }); await adminPage.setViewportSize({ width, height: 900 });
-    for (const route of ["", "menu", "saved", "planner", "checkout?source=cart", "payment?status=success"]) { await page.goto(`${storefront}/${route}`); await check(page, `storefront ${route || "home"} ${width}`, { axe: width === 320 || width === 1440 }); }
+    for (const route of ["", "menu", "saved", "meal-plans", "checkout?source=meal-plan", "checkout?source=cart", "payment?status=success"]) { await page.goto(`${storefront}/${route}`); await check(page, `storefront ${route || "home"} ${width}`, { axe: width === 320 || width === 1440 }); }
     for (const route of ["dashboard", "menu", "orders", `orders/${orders[2].order_reference}`, "analytics", "delivery", "testimonials", "feedback", "settings"]) { await adminPage.goto(`${admin}/${route}`); await check(adminPage, `admin ${route} ${width}`, { axe: width === 320 || width === 1440 }); }
   }
   const deletionTarget = orders.at(-1);
