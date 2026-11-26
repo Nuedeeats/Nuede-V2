@@ -15,10 +15,10 @@ function upsert(selector, tag, attributes) {
 function remove(selector) { document.head.querySelector(selector)?.remove(); }
 
 /** Owns route metadata during SPA navigation; build-time rendering uses the same metadata factory. */
-export function Seo({ products = [], structuredData = [] }) {
+export function Seo({ products = [], mealPlans = [], structuredData = [] }) {
   const { pathname, search } = useLocation();
   useEffect(() => {
-    const metadata = createSeoMetadata(pathname, products);
+    const metadata = createSeoMetadata(pathname, products, mealPlans);
     if (search && !seoConfig.previewDeployment) metadata.robots = "noindex,follow";
     document.title = metadata.title;
     upsert('meta[name="description"]', "meta", { name: "description", content: metadata.description });
@@ -32,6 +32,6 @@ export function Seo({ products = [], structuredData = [] }) {
     if (seoConfig.searchConsoleVerification) upsert('meta[name="google-site-verification"]', "meta", { name: "google-site-verification", content: seoConfig.searchConsoleVerification });
     document.querySelectorAll("script[data-nuede-json-ld]").forEach((node) => node.remove());
     structuredData.filter(Boolean).forEach((value) => { const node = document.createElement("script"); node.type = "application/ld+json"; node.dataset.nuedeJsonLd = "true"; node.textContent = JSON.stringify(value).replace(/</g, "\\u003c"); document.head.append(node); });
-  }, [pathname, search, products, structuredData]);
+  }, [pathname, search, products, mealPlans, structuredData]);
   return null;
 }

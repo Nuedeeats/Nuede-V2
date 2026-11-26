@@ -53,10 +53,23 @@ export async function reconcilePaystackPayment(client, transaction) {
   return data;
 }
 
+/** Idempotently records one processed Paystack refund against its payment. */
+export async function recordPaystackRefund(client, refund) {
+  const { data, error } = await client.rpc("record_paystack_refund_atomic", {
+    p_provider_reference: refund.transactionReference,
+    p_refund_key: refund.refundKey,
+    p_amount_kobo: refund.amountKobo,
+    p_currency: refund.currency,
+    p_processed_at: refund.processedAt || new Date().toISOString(),
+  });
+  if (error) throw persistenceFailure("The refund could not be recorded safely.", error);
+  return data;
+}
+
 /** Loads one Paystack attempt together with the status of its owning order. */
 export async function loadPaystackPayment(client, reference) {
   const { data, error } = await client.from("payments")
-    .select("id,order_id,amount_kobo,status,verification_status,provider_reference,failure_code,orders!inner(order_reference,payment_status,fulfilment_status,total_kobo)")
+    .select("id,order_id,amount_kobo,refunded_kobo,status,verification_status,provider_reference,failure_code,orders!inner(order_reference,payment_status,fulfilment_status,total_kobo)")
     .eq("provider", "paystack")
     .eq("provider_reference", reference)
     .maybeSingle();
@@ -99,7 +112,8 @@ export function normalizePaymentResult(row, { statusOverride, whatsappRecipient 
   if (!status) {
     // A Paystack success is exposed as paid only when the attempt is verified and
     // the order agrees. Redirect/query-string state alone can never satisfy this.
-    if (row.status === "paid" && row.verification_status === "verified" && order.payment_status === "paid") status = "paid";
+    if (row.status === "refunded" || order.payment_status === "refunded") status = "refunded";
+    else if (row.status === "paid" && row.verification_status === "verified" && order.payment_status === "paid") status = "paid";
     else if (row.status === "failed" || row.verification_status === "failed" || order.payment_status === "failed") status = "failed";
     else status = "pending";
   }

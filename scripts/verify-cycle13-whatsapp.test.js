@@ -92,37 +92,40 @@ test("Cycle 13 cart message uses snapshot names, variants, add-ons, quantities, 
   assert.doesNotMatch(message, /Garden Salad[\s\S]*Add-ons:/);
 });
 
-test("Cycle 13 meal-plan message preserves duration, dates, slots, and snapshot configurations", () => {
+/** Builds an authoritative fixed meal-plan order response for formatter tests. */
+function mealPlanOrder({ days, durationDays = days.length, allergies, goal = "build_muscle", name = "Nuede Build" }) {
+  return authoritativeOrder({
+    orderType: "meal_plan",
+    items: days.flatMap((day) => Object.values(day.slots).filter(Boolean)),
+    schedule: { durationDays, startDate: days[0].date, endDate: days.at(-1).date, days },
+    mealPlan: { id: "60000000-0000-4000-8000-000000000001", name, durationDays, startDate: days[0].date, endDate: days.at(-1).date, goal },
+    allergies: allergies ?? { declared: [], other: null, guidanceRequired: false, acknowledged: false },
+  });
+}
+
+test("Cycle 13 meal-plan message preserves plan, dates, slots, and snapshot configurations", () => {
   const breakfast = item({ productName: "Oat Bowl", quantity: 1, addons: [], scheduledFor: "2026-09-04", mealSlot: "breakfast" });
   const dinner = item({ productName: "Build a Bowl", variantName: "Rice", quantity: 1, scheduledFor: "2026-09-05", mealSlot: "dinner" });
-  const order = authoritativeOrder({
-    orderType: "meal_plan",
-    items: [breakfast, dinner],
-    schedule: {
-      durationDays: 2,
-      startDate: "2026-09-04",
-      endDate: "2026-09-05",
-      days: [
-        { date: "2026-09-04", slots: { breakfast, lunch: null, dinner: null, snack: null } },
-        { date: "2026-09-05", slots: { breakfast: null, lunch: null, dinner, snack: null } },
-      ],
-    },
-  });
-  const message = buildWhatsappMessage(order);
-  assert.match(message, /Meal plan: 2 days/);
+  const message = buildWhatsappMessage(mealPlanOrder({
+    days: [
+      { date: "2026-09-04", slots: { breakfast, dinner: null } },
+      { date: "2026-09-05", slots: { breakfast: null, dinner } },
+    ],
+  }));
+  assert.match(message, /Meal plan: Nuede Build · 2 days · Fri 4 Sep – Sat 5 Sep/);
   assert.match(message, /Friday, 4 September 2026\nBreakfast: Oat Bowl/);
   assert.match(message, /Saturday, 5 September 2026\nDinner: Build a Bowl — Rice/);
   assert.match(message, /Add-ons: Extra Chicken/);
 });
 
-test("Cycle 13 supports seven-day schedule metadata without hard-coded plan length", () => {
+test("Cycle 13 supports fourteen-day schedule metadata without hard-coded plan length", () => {
   const meal = item({ quantity: 1, addons: [] });
-  const days = Array.from({ length: 7 }, (_, index) => ({
+  const days = Array.from({ length: 14 }, (_, index) => ({
     date: `2026-09-${String(index + 4).padStart(2, "0")}`,
-    slots: { breakfast: index === 6 ? meal : null, lunch: null, dinner: null, snack: null },
+    slots: { breakfast: index === 6 ? meal : null },
   }));
-  const message = buildWhatsappMessage(authoritativeOrder({ orderType: "meal_plan", schedule: { durationDays: 7, days } }));
-  assert.match(message, /Meal plan: 7 days/);
+  const message = buildWhatsappMessage(mealPlanOrder({ days }));
+  assert.match(message, /Meal plan: Nuede Build · 14 days · Fri 4 Sep – Thu 17 Sep/);
   assert.match(message, /Friday, 4 September 2026\nNo meals selected/);
   assert.match(message, /Thursday, 10 September 2026\nBreakfast: Peppered Chicken Bowl/);
   assert.doesNotMatch(message, /5-day/i);
@@ -278,7 +281,9 @@ test("Cycle 13 storefront still uses the dedicated WhatsApp function after Cycle
   const index = await read("supabase/functions/create-whatsapp-order/index.js");
   const config = await read("supabase/config.toml");
   assert.match(page, /if \(values\.paymentMethod === "paystack"\)[\s\S]*initializePaystackCheckout/);
-  assert.match(page, /const order = await createWhatsappOrder\(contract\);[\s\S]*clearCart|const order = await createWhatsappOrder\(contract\);[\s\S]*clearMeals/);
+  // Local selections (basket, or the saved meal plan and its answers) clear only after the order exists.
+  assert.match(page, /const order = await createWhatsappOrder\(contract\);[\s\S]*clearSource\(\)/);
+  assert.match(page, /function clearSource\(\) \{\s*if \(isMealPlan\) mealPlanSelection\.clear\(\);\s*else cart\.clearCart\(\);/);
   assert.match(page, /dataset\.orderSubmissionLocked === "true"[\s\S]*dataset\.orderSubmissionLocked = "true"/);
   assert.match(api, /functions\.invoke\("create-whatsapp-order"/);
   assert.match(handoff, /target="_blank" rel="noopener noreferrer"/);

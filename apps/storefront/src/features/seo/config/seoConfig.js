@@ -8,7 +8,7 @@ export const seoConfig = Object.freeze({
   siteUrl: configuredUrl ? configuredUrl.replace(/\/+$/, "") : "http://localhost:5175",
   locale: "en_NG",
   defaultTitle: "Prepared Meals & Meal Plans in Abuja | Nuede",
-  defaultDescription: "Explore Nuede prepared meals in Abuja, compare clear nutrition information, customize eligible meals, and discover goal-based meal plans.",
+  defaultDescription: "Explore Nuede prepared meals in Abuja, compare clear nutrition information, customize eligible meals, and choose a goal-based meal plan.",
   searchConsoleVerification: environment.VITE_GOOGLE_SITE_VERIFICATION?.trim() || "",
   previewDeployment: deploymentEnvironment === "preview",
 });

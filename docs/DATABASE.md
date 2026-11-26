@@ -1,5 +1,42 @@
 # Database rules
 
+## Fixed meal plans (Cycle 2, approved 2 November 2026)
+
+Migration `20261103000100_create_fixed_meal_plans.sql` (21 migrations in the chain) adds:
+
+- **Meal allergens.** `products` and `product_variants` gain `allergens text[]` (a duplicate-free subset of the nine allergen keys, checked through `private.is_unique_key_subset`) and `allergens_confirmed boolean`. The product and variant audit triggers now record allergen changes.
+- **`meal_plans`.** Slug (same format and length as products), name, tagline (≤ 120), description (≤ 1,000), image path, nullable `price_kobo`, `duration_days` 1–14, `included_slots` (a non-empty subset of breakfast/lunch/dinner/snack), `goal_keys`, status `available | sold_out | hidden` (default `hidden`), sort order and timestamps. A visible plan must have a price.
+- **`meal_plan_items`.** One meal per `(meal_plan_id, day_number, meal_slot)`. The plan cascades; products and options are `ON DELETE RESTRICT`, which raises `23001` (restrict_violation). The trigger `private.validate_meal_plan_item` requires the day to be within the plan's length, the slot to be included, and the option to belong to the meal. Grouped meals must name an option and standard meals must not. Meals of a visible plan cannot be inserted, changed or deleted directly.
+- **Publish guard.** `private.guard_meal_plan_publication` rejects showing a plan (insert or change to `available`/`sold_out`, or a price/length/slot change on a visible plan) unless it is priced, every day × slot is filled, and every meal and chosen option has `allergens_confirmed`. It also stops a length or slot change that would strand scheduled meals. Messages are written for the admin UI, for example "Fill every meal before publishing: 14 of 15 filled."
+- **`save_meal_plan_schedule(uuid, integer, text[], jsonb)`.** An active-admin `SECURITY DEFINER` RPC. `p_items` is an array of `{day_number, meal_slot, product_id, variant_id}`. It deletes the old items, sets length and slots, and inserts the new items. For a visible plan it then runs the publish check. Everything fails together. It writes one `meal_plan_schedule_replaced` audit row. A transaction-local setting (`nuede.meal_plan_schedule_save`) lets its intermediate steps pass the item and publish guards; PostgREST clients cannot set it.
+- **Orders.** `meal_plan_id` (`ON DELETE SET NULL`), `meal_plan_name`, `customer_goal`, `customer_allergies text[]` (default empty), `customer_allergies_other` (trimmed, ≤ 300) and `allergy_acknowledged` (default false). A `NOT VALID` check makes every new meal-plan order carry a plan name. `orders_meal_plan_dates_integrity` now allows 1–14-day plans (end − start between 0 and 13) instead of 2–7. `create_order_atomic` keeps its signature and guards and stores the new fields, defaulting them for callers that omit them.
+- **Access.** RLS on both tables. Guests read only customer-facing columns (not timestamps) of `available`/`sold_out` plans and their items; signed-in non-admins see the same rows. Active admins have full read and write access; `service_role` has full access; there are no guest writes.
+- **Storage, Realtime, audit.** Admin image uploads may use `meal-plans/<uuid>/`. Both tables are in `supabase_realtime`. Trusted triggers write `meal_plan_created`, `meal_plan_updated`, `meal_plan_status_changed`, `meal_plan_price_changed` and `meal_plan_removed`.
+- **Data.** Nuede Lean, Build, Gain, Balance and Nourish are inserted hidden, unpriced, 5 days, breakfast + lunch + dinner, with sort order 10–50 (`on conflict (slug) do nothing`).
+
+`014_fixed_meal_plans.test.sql` covers these rules. Without Docker it was run only against an embedded PostgreSQL replay with a Supabase and pgTAP stand-in, not with `npm run db:test`.
+
+## Fixed meal plans (Cycle 3) analytics
+
+Migration `20261103000200_meal_plan_sales_analytics.sql` (22 migrations in the chain) redefines `private.product_sales`, `private.variant_sales` and `private.addon_sales` with `order_type <> 'meal_plan'`: a fixed plan's price is set by the admin, independent of its meals, so per-meal revenue would be misleading (assumption A7). It adds `private.meal_plan_sales` (Lagos sale date, snapshot `meal_plan_id`, `meal_plan_name` or "Unnamed meal plan", paid orders, revenue) over the unchanged canonical `analytics_eligible_sales`. Plan revenue is the verified order total, the same measure as `order_type_sales`, so the two reconcile. `get_admin_sales_analytics` is redefined from its newest version (`20260904000300`) with one added `meal_plan_sales` field; the active-admin check, date-range validation, Africa/Lagos rules and every existing field are unchanged. Summary and daily `items_sold` still count plan meals. The Edge Function now fills the Cycle 2 order columns for every meal-plan order (`customer_allergies` in the shared allergen order, `customer_allergies_other` trimmed or null); no other schema changed.
+
+`010_cycle16_sales_analytics.test.sql` was updated for the exclusion and the per-plan payload, but Docker was unavailable, so it has not run with `npm run db:test`. The new migration was executed in embedded PostgreSQL (PGlite) against a focused fixture by `scripts/verify-meal-plans-cycle3.test.js`.
+
+## Fixed meal plans (Cycle 4) admin order list
+
+Migration `20261103000300_admin_orders_meal_plan_fields.sql` (23 migrations in the chain) recreates `public.list_admin_orders` from its only definition (`20260903000400`). Adding result columns changes the return type, which `create or replace` cannot do, so the function is dropped and recreated in the same transaction. Its arguments, active-admin check, date-range validation, filters, search (including provider references), newest-first order, 100-row page cap, `SECURITY DEFINER` with an empty search path, and grants (authenticated only) are unchanged. It now also returns:
+
+- `meal_plan_name`, the order's snapshot;
+- `has_allergies`, true when `customer_allergies` is non-empty or `customer_allergies_other` has non-blank text.
+
+The catalog delete path maps `23001` (the `ON DELETE RESTRICT` violation from `meal_plan_items`) to "This meal is used in a meal plan. Remove it from the plan first." No other schema changed.
+
+`015_admin_orders_meal_plan_fields.test.sql` covers the new fields, the guards and the page cap. Docker was unavailable, so it has not run with `npm run db:test`. `scripts/verify-meal-plans-cycle4.test.js` replays the migration in embedded PostgreSQL (PGlite) against stand-in tables.
+
+## Fixed meal plans (Cycle 5) storefront reads
+
+No migration. The storefront reads `products.allergens`/`allergens_confirmed` and the same columns on `product_variants` through the existing table-wide guest SELECT grants, and reads published plans through the Cycle 2 column-scoped grants (`meal_plans` customer-facing columns and `meal_plan_items` IDs only, never timestamps). The customer's plan choice and quiz answers stay in browser storage until an order is placed, then live only on the order (assumption A10).
+
 ## Cycle 19 product slug history
 
 Migration `20260909000100_harden_product_seo_slugs.sql` retains the existing `products.slug` column and stable product IDs. It adds slug length/reserved-route checks plus the RLS-protected `product_slug_redirects` history table. Trusted database triggers preserve an old slug only when an authorized product update changes it and reject reuse across products. Anonymous redirect reads require the target product and category to remain public. No guest mutation privilege or commerce authority is added. Apply and verify this migration before a production SEO build; local database replay remains environment-dependent.

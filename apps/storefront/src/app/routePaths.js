@@ -8,12 +8,14 @@ export const storefrontPaths = Object.freeze({
   faq: "/faq",
   contact: "/contact",
   saved: "/saved",
+  // Retired customer-built planner: kept only so old links redirect to /meal-plans.
   planner: "/planner",
   checkout: "/checkout",
   payment: "/payment",
 });
 
 export const productPath = (slug) => `/menu/${encodeURIComponent(slug)}`;
+export const mealPlanPath = (slug) => `/meal-plans/${encodeURIComponent(slug)}`;
 
 export const storefrontNavigation = Object.freeze([
   { label: "Home", path: storefrontPaths.home, end: true },

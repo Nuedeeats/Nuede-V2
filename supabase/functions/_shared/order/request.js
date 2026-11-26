@@ -1,20 +1,16 @@
-export const MEAL_SLOTS = Object.freeze(["breakfast", "lunch", "dinner", "snack"]);
-
-/** Converts either checkout contract into one shared list of configured order lines. */
+/**
+ * Converts a cart checkout contract into configured order lines.
+ * Meal-plan orders do not come through here: their meals are loaded from the
+ * fixed plan by `loadFixedMealPlan`, never taken from the browser.
+ */
 export function flattenOrderItems(request) {
-  if (request.orderType === "cart") {
-    return request.items.map((configuration) => ({
-      configuration,
-      scheduledFor: null,
-      mealSlot: null,
-    }));
+  if (request.orderType !== "cart") {
+    throw new TypeError("flattenOrderItems only handles cart orders.");
   }
-
-  // Flattening lets cart and meal-plan orders share one validation/pricing
-  // pipeline while retaining schedule coordinates for immutable snapshots.
-  return request.days.flatMap((day) => MEAL_SLOTS.flatMap((mealSlot) => {
-    const configuration = day.slots[mealSlot];
-    return configuration ? [{ configuration, scheduledFor: day.date, mealSlot }] : [];
+  return request.items.map((configuration) => ({
+    configuration,
+    scheduledFor: null,
+    mealSlot: null,
   }));
 }
 

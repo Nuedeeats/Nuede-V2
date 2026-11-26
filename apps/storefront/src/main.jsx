@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 
 import App from "./App.jsx";
+import { mealPlanQueryKeys } from "./features/meal-plans/hooks/useMealPlans.js";
 import { menuQueryKeys } from "./features/menu/hooks/useMenu.js";
 import { createStorefrontQueryClient } from "./lib/queryClient.js";
 import { StorefrontErrorBoundary } from "./pages/StorefrontErrorPage.jsx";
@@ -16,6 +17,7 @@ if (prerenderData) {
   queryClient.setQueryData(menuQueryKeys.categories, prerenderData.categories || []);
   queryClient.setQueryData(menuQueryKeys.products, prerenderData.products || []);
   queryClient.setQueryData(menuQueryKeys.redirects, prerenderData.redirects || []);
+  queryClient.setQueryData(mealPlanQueryKeys.all, prerenderData.mealPlans || []);
   globalThis.__NUEDE_PRERENDER_HYDRATION__ = true;
 }
 const application = (

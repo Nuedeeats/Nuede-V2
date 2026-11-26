@@ -1,6 +1,7 @@
 import { readRequestJson } from "../_shared/requestBody.js";
 import { corsHeaders } from "../_shared/cors.js";
 import { OrderError, publicErrorBody } from "../_shared/order/errors.js";
+import { consumeRateLimit, RATE_LIMITS, rateLimitedResponse } from "../_shared/rateLimit.js";
 import { loadPaystackPayment, normalizePaymentResult, reconcilePaystackPayment } from "../_shared/paystack/persistence.js";
 import { paymentVerificationRequestSchema } from "../_shared/paystack/schema.js";
 import { verifyPaystackTransaction } from "../_shared/paystack/client.js";
@@ -21,8 +22,10 @@ export async function verifyKnownPaystackPayment(reference, client, {
   let payment = await loadPayment(client, reference);
   if (!payment) throw new OrderError("PAYMENT_NOT_FOUND", "We could not find that payment.", { status: 404, stage: "payment_lookup" });
   const current = normalizePaymentResult(payment, { whatsappRecipient });
-  // Terminal local states are authoritative and need no provider round trip.
-  if (["paid", "failed"].includes(current.status)) return current;
+  // Only paid and refunded are final. A failed attempt is re-checked with
+  // Paystack because the customer can retry on the same hosted checkout and
+  // succeed; stopping at "failed" would hide a real payment.
+  if (["paid", "refunded"].includes(current.status)) return current;
 
   try {
     const transaction = await verifyTransaction(reference, { secretKey });
@@ -47,9 +50,11 @@ export async function handleVerifyPaystackPaymentRequest(request, {
   whatsappRecipient,
   logger = console,
   verifyPayment = verifyKnownPaystackPayment,
+  rateLimit = consumeRateLimit,
 } = {}) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (request.method !== "POST") return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST to verify a payment." } }, 405);
+  if (!await rateLimit(client, request, RATE_LIMITS.paymentStatus, { logger })) return rateLimitedResponse(RATE_LIMITS.paymentStatus);
   let candidate;
   try {
     candidate = await readRequestJson(request);

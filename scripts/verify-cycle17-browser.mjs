@@ -108,8 +108,8 @@ try {
   const highlights = page.getByRole("region", { name: "Nuede highlights" });
   assert.equal(await highlights.getByRole("link", { name: "Meal plans", exact: true }).getAttribute("href"), "/meal-plans");
   await page.getByRole("button", { name: "Next highlight" }).click();
-  await show(page, page.getByRole("heading", { name: "Meal plans, made for your goals." }));
-  assert.equal(await highlights.getByRole("link", { name: "See meal plans", exact: true }).getAttribute("href"), "/meal-plans");
+  await show(page, page.getByRole("heading", { name: "Find the plan for your goal" }));
+  assert.equal(await highlights.getByRole("link", { name: "Find my plan", exact: true }).getAttribute("href"), "/meal-plans");
   assert.equal(await page.locator('a[href="/planner"]').count(), 0, "no homepage link leads to the retired planner");
   const faq = page.locator("summary").first();
   await faq.focus(); await page.keyboard.press("Enter");

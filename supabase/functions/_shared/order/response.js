@@ -1,3 +1,5 @@
+import { planEndDate } from "../../../../packages/domain/src/mealPlans.js";
+
 /** Maps domain nutrition to the stable public API response shape. */
 function responseNutrition(nutrition) {
   return {
@@ -37,27 +39,37 @@ function responseItem(item) {
   };
 }
 
-/** Reconstructs a sparse meal-plan schedule from flattened snapshot items. */
-function scheduleFor(request, items) {
-  if (request.orderType !== "meal_plan") return null;
-  // Reconstruct the sparse schedule from persisted item coordinates so the
-  // response mirrors every empty and occupied slot in the submitted plan.
-  const itemBySlot = new Map(items.map((item) => [`${item.scheduled_for}:${item.meal_slot}`, item]));
+/** Returns the calendar date `offset` days after a YYYY-MM-DD start date. */
+function dayAfter(startDate, offset) {
+  // planEndDate(start, n) is start + n - 1, so n = offset + 1.
+  return planEndDate(startDate, offset + 1);
+}
+
+/** Rebuilds the fixed plan's day-by-day schedule from its item snapshots. */
+function scheduleFor(snapshot) {
+  const plan = snapshot.mealPlan;
+  if (!plan) return null;
+  // Every day and included slot is listed in order, so the kitchen message and
+  // the storefront show the plan exactly as it was purchased.
+  const itemBySlot = new Map(snapshot.items.map((item) => [`${item.scheduled_for}:${item.meal_slot}`, item]));
   return {
-    durationDays: request.durationDays,
-    startDate: request.startDate,
-    endDate: request.days.at(-1).date,
-    days: request.days.map((day) => ({
-      date: day.date,
-      slots: Object.fromEntries(Object.keys(day.slots).map((mealSlot) => {
-        const item = itemBySlot.get(`${day.date}:${mealSlot}`);
-        return [mealSlot, item ? responseItem(item) : null];
-      })),
-    })),
+    durationDays: plan.durationDays,
+    startDate: plan.startDate,
+    endDate: plan.endDate,
+    days: Array.from({ length: plan.durationDays }, (_, index) => {
+      const date = dayAfter(plan.startDate, index);
+      return {
+        date,
+        slots: Object.fromEntries(plan.includedSlots.map((mealSlot) => {
+          const item = itemBySlot.get(`${date}:${mealSlot}`);
+          return [mealSlot, item ? responseItem(item) : null];
+        })),
+      };
+    }),
   };
 }
 
-/** Builds the complete customer-safe response for a newly persisted order. */
+/** Builds the complete customer-safe response for a newly persisted order, including any fixed plan and allergy answers. */
 export function buildSuccessResponse(request, snapshot, persisted) {
   const items = snapshot.items.map(responseItem);
   return {
@@ -90,6 +102,19 @@ export function buildSuccessResponse(request, snapshot, persisted) {
     },
     nutrition: responseNutrition(snapshot.nutrition),
     items,
-    schedule: scheduleFor(request, snapshot.items),
+    schedule: scheduleFor(snapshot),
+    mealPlan: snapshot.mealPlan ? {
+      id: snapshot.mealPlan.id,
+      name: snapshot.mealPlan.name,
+      durationDays: snapshot.mealPlan.durationDays,
+      startDate: snapshot.mealPlan.startDate,
+      endDate: snapshot.mealPlan.endDate,
+      goal: snapshot.mealPlan.goal,
+    } : null,
+    // The customer's own answers, echoed so the confirmation and WhatsApp
+    // message can show them. Null for basket orders, which ask no questions.
+    allergies: snapshot.mealPlan
+      ? { ...snapshot.mealPlan.allergies, declared: [...snapshot.mealPlan.allergies.declared] }
+      : null,
   };
 }

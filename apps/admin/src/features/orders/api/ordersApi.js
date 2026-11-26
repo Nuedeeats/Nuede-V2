@@ -45,6 +45,8 @@ export async function getOrderByReference(orderReference) {
       payment_status, fulfilment_status, subtotal_kobo, delivery_fee_kobo, total_kobo,
       total_calories, total_protein_g, total_carbohydrates_g, total_fat_g,
       nutrition_completeness, meal_plan_start_date, meal_plan_end_date, created_at, updated_at,
+      meal_plan_id, meal_plan_name, customer_goal, customer_allergies, customer_allergies_other,
+      allergy_acknowledged,
       order_items (
         id, product_name, variant_name, unit_base_price_kobo, quantity, line_total_kobo,
         calories, protein_g, carbohydrates_g, fat_g, scheduled_for, meal_slot, created_at,

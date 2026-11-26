@@ -29,6 +29,14 @@ test("Cycle 19 metadata is route-specific, canonical, and noindexes utilities", 
   assert.match(detail.canonical, /\/menu\/peppered-chicken-bowl$/);
   assert.equal(createSeoMetadata("/checkout").robots, "noindex,follow");
   assert.equal(createSeoMetadata("/missing").robots, "noindex,follow");
+  // Private pages have real titles (not "Page not found") but stay noindex with no canonical.
+  for (const [pathname, title] of [["/checkout", "Checkout | Nuede"], ["/payment", "Payment Status | Nuede"], ["/saved", "Saved Meals | Nuede"]]) {
+    const metadata = createSeoMetadata(pathname);
+    assert.equal(metadata.title, title, pathname);
+    assert.equal(metadata.robots, "noindex,follow", pathname);
+    assert.equal(metadata.canonical, "", pathname);
+  }
+  assert.equal(createSeoMetadata("/missing").title, "Page not found | Nuede");
 });
 
 test("Cycle 19 product structured data is truthful across availability states", () => {

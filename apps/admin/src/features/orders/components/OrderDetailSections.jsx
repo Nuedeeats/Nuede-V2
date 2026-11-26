@@ -1,9 +1,9 @@
-import { CalendarDays, CreditCard, MapPin, PackageOpen, UserRound } from "lucide-react";
+import { CalendarDays, CreditCard, MapPin, PackageOpen, TriangleAlert, UserRound } from "lucide-react";
 
 import { formatKobo } from "@nuede/domain/currency";
 import { Panel } from "../../../components/ui/AdminPrimitives.jsx";
 import { OrderStatusBadge } from "./OrderStatusBadge.jsx";
-import { formatNutritionValue, formatOrderDate, orderValueLabel } from "../utils/orderUtils.js";
+import { customerGoalLabel, formatNutritionValue, formatOrderDate, orderAllergySummary, orderValueLabel } from "../utils/orderUtils.js";
 
 /** Renders a consistent icon-labelled heading for an order detail section. */
 function SectionTitle({ icon: Icon, children }) {
@@ -19,6 +19,27 @@ function DefinitionList({ entries }) {
 function NutritionSummary({ record, prefix = "" }) {
   const completeness = record[`${prefix}nutrition_completeness`];
   return <div><div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><div><p className="text-xs text-muted">Calories</p><p className="font-semibold">{formatNutritionValue(record[`${prefix}total_calories`] ?? record.calories, " kcal")}</p></div><div><p className="text-xs text-muted">Protein</p><p className="font-semibold">{formatNutritionValue(record[`${prefix}total_protein_g`] ?? record.protein_g, "g")}</p></div><div><p className="text-xs text-muted">Carbohydrates</p><p className="font-semibold">{formatNutritionValue(record[`${prefix}total_carbohydrates_g`] ?? record.carbohydrates_g, "g")}</p></div><div><p className="text-xs text-muted">Fat</p><p className="font-semibold">{formatNutritionValue(record[`${prefix}total_fat_g`] ?? record.fat_g, "g")}</p></div></div>{completeness && completeness !== "complete" ? <p className="mt-3 text-sm text-warning" role="note">{completeness === "partial" ? "Historical nutrition is incomplete; totals include only stored known values." : "Nutrition was unavailable when this order was purchased."}</p> : null}</div>;
+}
+
+/**
+ * Renders the kitchen allergy panel shown first on every order: declared
+ * allergen labels and the customer's "Other" text, or "None declared", and
+ * whether a meal-plan customer acknowledged the allergy guidance.
+ */
+export function OrderAllergyPanel({ order }) {
+  const { labels, other, hasAllergies } = orderAllergySummary(order);
+  const isMealPlan = order.order_type === "meal_plan";
+  const acknowledgement = isMealPlan
+    ? order.allergy_acknowledged ? "Acknowledged by the customer" : "Not acknowledged"
+    : "Not part of basket orders";
+  return <section className="rounded-card border-2 border-danger bg-red-50 p-5 text-danger" aria-labelledby="order-allergies-heading">
+    <h2 id="order-allergies-heading" className="flex items-center gap-2 text-lg font-bold"><TriangleAlert className="size-5" aria-hidden="true" />{hasAllergies ? "Allergies declared" : "Allergies"}</h2>
+    {hasAllergies ? <div className="mt-3 grid gap-3">
+      {labels.length ? <ul className="flex flex-wrap gap-2" aria-label="Declared allergens">{labels.map((label) => <li key={label} className="rounded-full border border-danger bg-surface px-3 py-1 text-sm font-bold">{label}</li>)}</ul> : null}
+      {other ? <p className="text-sm"><span className="font-bold">Other allergies: </span><span className="whitespace-pre-wrap break-words text-ink">{other}</span></p> : null}
+    </div> : <p className="mt-2 text-sm font-semibold">None declared</p>}
+    <p className="mt-3 text-sm"><span className="font-bold">Allergy guidance: </span><span className="text-ink">{acknowledgement}</span></p>
+  </section>;
 }
 
 /** Renders immutable order identity, type, and status information. */
@@ -46,7 +67,7 @@ export function OrderItemsCard({ items }) {
   return <Panel className="p-5"><SectionTitle icon={PackageOpen}>Purchased items</SectionTitle><ul className="mt-4 divide-y divide-line">{items.map((item) => <li key={item.id} className="py-5 first:pt-0 last:pb-0"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold text-brand-950">{item.product_name}</h3>{item.variant_name ? <p className="mt-1 text-sm text-muted">Variant: {item.variant_name}</p> : null}<p className="mt-1 text-sm text-muted">Quantity {item.quantity} · base {formatKobo(item.unit_base_price_kobo)} each</p>{item.scheduled_for ? <p className="mt-1 text-sm text-brand-700">{formatOrderDate(`${item.scheduled_for}T12:00:00`, { dateOnly: true })} · {orderValueLabel(item.meal_slot)}</p> : null}</div><p className="font-semibold">{formatKobo(item.line_total_kobo)}</p></div>{item.order_item_addons?.length ? <div className="mt-4"><p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Selected add-ons</p><ul className="mt-2 grid gap-2 sm:grid-cols-2">{item.order_item_addons.map((addon) => <li key={addon.id} className="rounded-control bg-canvas px-3 py-2 text-sm"><div className="flex justify-between gap-3"><span>{addon.addon_name}</span><span className="font-semibold">{formatKobo(addon.unit_price_kobo)}</span></div><p className="mt-1 text-xs text-muted">{formatNutritionValue(addon.calories, " kcal")} · P {formatNutritionValue(addon.protein_g, "g")} · C {formatNutritionValue(addon.carbohydrates_g, "g")} · F {formatNutritionValue(addon.fat_g, "g")}</p></li>)}</ul></div> : <p className="mt-3 text-sm text-muted">No add-ons selected.</p>}<div className="mt-4 rounded-control bg-canvas p-3"><NutritionSummary record={item} /></div></li>)}</ul></Panel>;
 }
 
-/** Reconstructs and renders a meal-plan schedule from item coordinates. */
+/** Renders a meal-plan order's plan name, dates and goal above its day-by-day meals. */
 export function MealPlanScheduleCard({ order }) {
   if (order.order_type !== "meal_plan") return null;
   const days = order.order_items.reduce((grouped, item) => {
@@ -58,7 +79,7 @@ export function MealPlanScheduleCard({ order }) {
   const duration = order.meal_plan_start_date && order.meal_plan_end_date
     ? Math.round((new Date(`${order.meal_plan_end_date}T12:00:00`) - new Date(`${order.meal_plan_start_date}T12:00:00`)) / 86_400_000) + 1
     : null;
-  return <Panel className="p-5"><SectionTitle icon={CalendarDays}>Meal-plan schedule</SectionTitle><p className="mt-2 text-sm text-muted">{duration ? `${duration} days · ` : ""}{formatOrderDate(`${order.meal_plan_start_date}T12:00:00`, { dateOnly: true })} to {formatOrderDate(`${order.meal_plan_end_date}T12:00:00`, { dateOnly: true })}</p><div className="mt-4 grid gap-4">{Object.entries(days).map(([date, items]) => <section key={date} className="rounded-control border border-line p-4"><h3 className="font-semibold text-brand-950">{date === "Unscheduled" ? date : formatOrderDate(`${date}T12:00:00`, { dateOnly: true })}</h3><ul className="mt-3 grid gap-2">{items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 text-sm"><span><strong>{orderValueLabel(item.meal_slot)}</strong> · {item.product_name}{item.variant_name ? ` — ${item.variant_name}` : ""}{item.order_item_addons?.length ? ` · ${item.order_item_addons.map((addon) => addon.addon_name).join(", ")}` : ""}</span><span>Qty {item.quantity}</span></li>)}</ul></section>)}</div><p className="mt-4 text-xs text-muted">Schedule is read from the permanent order snapshot, never browser storage.</p></Panel>;
+  return <Panel className="p-5"><SectionTitle icon={CalendarDays}>Meal plan</SectionTitle><DefinitionList entries={[["Plan", order.meal_plan_name || "Not recorded"], ["Dates", `${duration ? `${duration} days · ` : ""}${formatOrderDate(`${order.meal_plan_start_date}T12:00:00`, { dateOnly: true })} to ${formatOrderDate(`${order.meal_plan_end_date}T12:00:00`, { dateOnly: true })}`], ["Customer goal", customerGoalLabel(order.customer_goal) || "Not chosen"]]} /><h3 className="mt-5 text-sm font-bold uppercase tracking-[0.12em] text-muted">Day-by-day meals</h3><div className="mt-4 grid gap-4">{Object.entries(days).map(([date, items]) => <section key={date} className="rounded-control border border-line p-4"><h3 className="font-semibold text-brand-950">{date === "Unscheduled" ? date : formatOrderDate(`${date}T12:00:00`, { dateOnly: true })}</h3><ul className="mt-3 grid gap-2">{items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 text-sm"><span><strong>{orderValueLabel(item.meal_slot)}</strong> · {item.product_name}{item.variant_name ? ` — ${item.variant_name}` : ""}{item.order_item_addons?.length ? ` · ${item.order_item_addons.map((addon) => addon.addon_name).join(", ")}` : ""}</span><span>Qty {item.quantity}</span></li>)}</ul></section>)}</div><p className="mt-4 text-xs text-muted">Schedule is read from the permanent order snapshot, never browser storage.</p></Panel>;
 }
 
 /** Renders payment method, status, and provider references for support use. */

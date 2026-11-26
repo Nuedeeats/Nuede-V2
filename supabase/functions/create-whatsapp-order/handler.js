@@ -2,6 +2,7 @@ import { readRequestJson } from "../_shared/requestBody.js";
 import { corsHeaders } from "../_shared/cors.js";
 import { createAuthoritativeOrder } from "../_shared/order/engine.js";
 import { OrderError, publicErrorBody } from "../_shared/order/errors.js";
+import { consumeRateLimit, RATE_LIMITS, rateLimitedResponse } from "../_shared/rateLimit.js";
 import { buildWhatsappHandoff, normalizeWhatsappRecipient } from "../_shared/whatsapp.js";
 
 /** Serializes a CORS-enabled JSON response for the WhatsApp order endpoint. */
@@ -78,11 +79,13 @@ export async function handleCreateWhatsappOrderRequest(request, {
   recipient,
   logger = console,
   createOrder = createWhatsappOrder,
+  rateLimit = consumeRateLimit,
 } = {}) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (request.method !== "POST") {
     return json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST to create a WhatsApp order." } }, 405);
   }
+  if (!await rateLimit(client, request, RATE_LIMITS.checkout, { logger })) return rateLimitedResponse(RATE_LIMITS.checkout);
 
   let candidate;
   try {

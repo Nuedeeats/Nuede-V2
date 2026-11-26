@@ -1,12 +1,13 @@
-import { isIndexableProduct } from "./seoMetadata.js";
+import { isIndexableMealPlan, isIndexableProduct } from "./seoMetadata.js";
 
 function xml(value) {
   return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
-export function createSitemap({ siteUrl, staticPaths, products }) {
+export function createSitemap({ siteUrl, staticPaths, products, mealPlans = [] }) {
   const productPaths = products.filter(isIndexableProduct).map((product) => ({ path: `/menu/${product.slug}`, lastmod: product.updatedAt || "" }));
-  const entries = [...staticPaths.map((path) => ({ path, lastmod: "" })), ...productPaths].map((entry) => {
+  const mealPlanPaths = mealPlans.filter(isIndexableMealPlan).map((plan) => ({ path: `/meal-plans/${plan.slug}`, lastmod: "" }));
+  const entries = [...staticPaths.map((path) => ({ path, lastmod: "" })), ...mealPlanPaths, ...productPaths].map((entry) => {
     const lastmod = entry.lastmod ? `\n    <lastmod>${xml(entry.lastmod)}</lastmod>` : "";
     return `  <url>\n    <loc>${xml(new URL(entry.path, `${siteUrl.replace(/\/+$/, "")}/`).href)}</loc>${lastmod}\n  </url>`;
   }).join("\n");

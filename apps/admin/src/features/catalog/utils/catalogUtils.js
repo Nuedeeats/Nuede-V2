@@ -1,6 +1,49 @@
 import { koboToNairaInput } from "@nuede/domain/currency";
 import { groupedProductOrderabilityMessage } from "@nuede/domain/catalog";
 import { optionalNumber, parseNairaToKobo, slugifyProductName } from "@nuede/validation/catalog";
+import { ALLERGEN_KEYS, ALLERGENS } from "@nuede/validation/meal-plans";
+
+const allergenLabels = new Map(ALLERGENS.map(({ key, label }) => [key, label]));
+
+export const allergenFilterOptions = Object.freeze([
+  { value: "all", label: "All allergen states" },
+  { value: "unconfirmed", label: "Allergens not confirmed" },
+  { value: "confirmed", label: "Allergens confirmed" },
+]);
+
+/** Returns unique known allergen keys in the shared display order. */
+export function canonicalAllergenKeys(keys = []) {
+  const present = new Set(keys);
+  return ALLERGEN_KEYS.filter((key) => present.has(key));
+}
+
+/** Returns the allergen list with one key added or removed, in display order. */
+export function toggleAllergen(allergens, key, checked) {
+  const next = new Set(allergens);
+  if (checked) next.add(key);
+  else next.delete(key);
+  return canonicalAllergenKeys([...next]);
+}
+
+/** Returns the customer-facing label for an allergen key (the key itself if unknown). */
+export function allergenLabel(key) {
+  return allergenLabels.get(key) || key;
+}
+
+/**
+ * Returns whether a meal still needs its allergen information reviewed: the
+ * meal itself, or any of its options, has not been ticked as confirmed.
+ */
+export function hasUnconfirmedAllergens(product) {
+  if (!product) return false;
+  if (product.allergens_confirmed !== true) return true;
+  return (product.product_variants || []).some((variant) => variant.allergens_confirmed !== true);
+}
+
+/** Counts meals that still need allergen review, ignoring archived meals. */
+export function countUnconfirmedAllergenMeals(products = []) {
+  return products.filter((product) => product.status !== "archived" && hasUnconfirmedAllergens(product)).length;
+}
 
 export const catalogStatusOptions = Object.freeze([
   { value: "all", label: "All statuses" },
@@ -34,6 +77,8 @@ export function productFormToRecord(values) {
     status,
     requires_variant_selection: false,
     default_variant_id: null,
+    allergens: canonicalAllergenKeys(values.allergens),
+    allergens_confirmed: values.allergensConfirmed === true,
   };
 }
 
@@ -53,6 +98,8 @@ export function groupedProductFormToRecord(values) {
     status: values.visibility === "shown" ? values.availability : values.visibility,
     requires_variant_selection: values.selectionMode === "required",
     default_variant_id: values.selectionMode === "automatic" ? values.defaultVariantId : null,
+    allergens: canonicalAllergenKeys(values.allergens),
+    allergens_confirmed: values.allergensConfirmed === true,
   };
 }
 
@@ -78,6 +125,8 @@ export function productToFormValues(product, defaultCategoryId = "") {
     availability,
     visibility,
     addonIds: product?.product_addon_assignments?.map((assignment) => assignment.addon_id) || [],
+    allergens: canonicalAllergenKeys(product?.allergens || []),
+    allergensConfirmed: product?.allergens_confirmed === true,
   };
 }
 
@@ -95,6 +144,8 @@ export function groupedProductToFormValues(product, defaultCategoryId = "") {
     selectionMode: product?.requires_variant_selection === false ? "automatic" : "required",
     defaultVariantId: product?.default_variant_id || "",
     addonIds: product?.product_addon_assignments?.map((assignment) => assignment.addon_id) || [],
+    allergens: canonicalAllergenKeys(product?.allergens || []),
+    allergensConfirmed: product?.allergens_confirmed === true,
   };
 }
 
@@ -110,6 +161,8 @@ export function variantFormToRecord(values) {
     fat_g: optionalNumber(values.fat),
     status: values.visibility === "shown" ? values.availability : "hidden",
     sort_order: Number(values.sortOrder),
+    allergens: canonicalAllergenKeys(values.allergens),
+    allergens_confirmed: values.allergensConfirmed === true,
   };
 }
 
@@ -127,6 +180,8 @@ export function variantToFormValues(variant, nextSortOrder = 10) {
     availability: visibility === "shown" ? variant?.status || "unavailable" : "unavailable",
     visibility,
     sortOrder: String(variant?.sort_order ?? nextSortOrder),
+    allergens: canonicalAllergenKeys(variant?.allergens || []),
+    allergensConfirmed: variant?.allergens_confirmed === true,
   };
 }
 
@@ -157,7 +212,7 @@ export function addonToFormValues(addon) {
 }
 
 /** Applies admin catalog search, category, status, and product-type filters. */
-export function filterProducts(products, { search = "", category = "all", status = "all", type = "all" }) {
+export function filterProducts(products, { search = "", category = "all", status = "all", type = "all", allergens = "all" }) {
   const normalizedSearch = search.trim().toLocaleLowerCase();
   return products.filter((product) => {
     const matchesSearch = normalizedSearch === ""
@@ -165,7 +220,9 @@ export function filterProducts(products, { search = "", category = "all", status
     const matchesCategory = category === "all" || product.category_id === category;
     const matchesStatus = status === "all" || product.status === status;
     const matchesType = type === "all" || product.product_type === type;
-    return matchesSearch && matchesCategory && matchesStatus && matchesType;
+    const matchesAllergens = allergens === "all"
+      || (allergens === "unconfirmed") === hasUnconfirmedAllergens(product);
+    return matchesSearch && matchesCategory && matchesStatus && matchesType && matchesAllergens;
   });
 }
 
@@ -202,9 +259,18 @@ export function nextProductStatus(product, action) {
   throw new Error("Choose a valid status action.");
 }
 
+/** Returns whether a delete failed because a meal-plan schedule still uses the meal or option. */
+function isMealPlanReferenceError(error) {
+  if (error?.code === "23001") return true;
+  return error?.code === "23503" && /meal_plan_items/.test([error.message, error.details, error.hint].filter(Boolean).join(" "));
+}
+
 /** Translates database/catalog failures into actionable admin-facing copy. */
 export function catalogErrorMessage(error) {
   if (error?.code === "23505") return "That name is already in use. Choose a different name.";
+  // Plan items reference meals ON DELETE RESTRICT, which PostgreSQL reports as
+  // restrict_violation (23001); match 23503 too if the reference is named.
+  if (isMealPlanReferenceError(error)) return "This meal is used in a meal plan. Remove it from the plan first.";
   if (error?.code === "23503") return "This change is blocked because related catalog records still reference it.";
   if (error?.code === "23514") return error.message || "The catalog change conflicts with a database rule. Review the entered values.";
   if (["42501", "PGRST301"].includes(error?.code)) return "Your session is not authorized to make this catalog change.";

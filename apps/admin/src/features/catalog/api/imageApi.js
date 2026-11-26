@@ -67,10 +67,16 @@ export async function prepareCatalogImage(file) {
   }
 }
 
-/** Uploads a prepared image to a collision-resistant entity-specific object path. */
+const imageDirectories = Object.freeze({ product: "products", variant: "variants", "meal-plan": "meal-plans" });
+
+/**
+ * Uploads a prepared image to a collision-resistant entity-specific object path:
+ * `products/`, `variants/` or `meal-plans/<entity UUID>/<object UUID>.webp`.
+ */
 export async function uploadCatalogImage({ file, entityType, entityId }) {
   const optimized = await prepareCatalogImage(file);
-  const directory = entityType === "variant" ? "variants" : "products";
+  const directory = imageDirectories[entityType];
+  if (!directory) throw new Error("Choose a valid catalog image owner.");
   // UUID-owned paths satisfy Storage policy structure and a fresh object name
   // avoids stale public-cache content when an image is replaced.
   const path = `${directory}/${entityId}/${crypto.randomUUID()}.webp`;

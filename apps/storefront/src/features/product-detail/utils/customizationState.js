@@ -1,3 +1,5 @@
+import { MAX_LINE_QUANTITY } from "@nuede/domain/cart";
+
 import { getCompatibleAddons, getDefaultVariant, getVisibleVariants, isVariantOrderableForProduct } from "./customizationModel.js";
 
 /** Creates editable customization state from current catalog data and an optional saved choice. */
@@ -43,7 +45,7 @@ export function customizationReducer(previous, action) {
       return { ...state, addonIds: state.addonIds.includes(action.addonId) ? state.addonIds.filter((id) => id !== action.addonId) : [...state.addonIds, action.addonId], submissionIssues: [] };
     }
     case "decrement": return { ...state, quantity: Math.max(1, state.quantity - 1), submissionIssues: [] };
-    case "increment": return { ...state, quantity: Number.isSafeInteger(state.quantity + 1) ? state.quantity + 1 : state.quantity, submissionIssues: [] };
+    case "increment": return { ...state, quantity: Math.min(state.quantity + 1, MAX_LINE_QUANTITY), submissionIssues: [] };
     case "submission": return { ...state, submissionIssues: action.issues };
     default: return state;
   }

@@ -18,6 +18,7 @@ const SettingsPage = lazy(() => import("../pages/SettingsPage.jsx").then((module
 const TestimonialsPage = lazy(() => import("../pages/TestimonialsPage.jsx").then((module) => ({ default: module.TestimonialsPage })));
 
 const MenuPage = lazy(() => import("../pages/MenuPage.jsx").then((module) => ({ default: module.MenuPage })));
+const MealPlansPage = lazy(() => import("../pages/MealPlansPage.jsx").then((module) => ({ default: module.MealPlansPage })));
 
 export const adminRouter = createBrowserRouter([
   { path: "/", element: <Navigate replace to="/login" />, errorElement: <AdminErrorPage /> },
@@ -35,6 +36,7 @@ export const adminRouter = createBrowserRouter([
         children: [
           { path: "/dashboard", element: <Suspense fallback={<LoadingState title="Loading reporting" message="Preparing sales reporting." />}><DashboardPage /></Suspense> },
           { path: "/menu", element: <Suspense fallback={<LoadingState title="Loading menu management" message="Preparing the live catalog workspace." />}><MenuPage /></Suspense> },
+          { path: "/meal-plans", element: <Suspense fallback={<LoadingState title="Loading meal plans" message="Preparing the five fixed meal plans." />}><MealPlansPage /></Suspense> },
           { path: "/orders", element: <Suspense fallback={<LoadingState title="Loading orders" />}><OrdersPage /></Suspense> },
           { path: "/orders/:orderReference", element: <Suspense fallback={<LoadingState title="Loading order" />}><OrderDetailPage /></Suspense> },
           { path: "/analytics", element: <Suspense fallback={<LoadingState title="Loading reporting" message="Preparing sales reporting." />}><AnalyticsPage /></Suspense> },

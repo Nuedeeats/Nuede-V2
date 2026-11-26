@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { allergenListSchema } from "./mealPlans.js";
+
 const moneyPattern = /^\d+(\.\d{1,2})?$/;
 const decimalPattern = /^\d+(\.\d{1,2})?$/;
 const integerPattern = /^\d+$/;
@@ -64,6 +66,10 @@ const caloriesInputSchema = z.string().trim().refine(
   "Enter a non-negative calorie value with no more than two decimal places.",
 );
 const addonIdsSchema = z.array(uuidSchema).max(100, "Select no more than 100 add-ons.").default([]);
+// Allergen keys plus the separate "checked" tick (allergens_confirmed). An
+// empty list without the tick means "not yet reviewed", not "contains none".
+const allergensSchema = allergenListSchema.default([]);
+const allergensConfirmedSchema = z.boolean().default(false);
 
 /**
  * Converts an admin-entered NGN decimal to exact integer kobo.
@@ -109,6 +115,8 @@ export const productFormSchema = z.object({
   availability: z.enum(productAvailabilityValues),
   visibility: z.enum(productVisibilityValues),
   addonIds: addonIdsSchema,
+  allergens: allergensSchema,
+  allergensConfirmed: allergensConfirmedSchema,
 }).superRefine((values, context) => {
   // These paired rules keep the UI representation compatible with database
   // constraints: orderable states have a price, while price_pending has none.
@@ -139,6 +147,8 @@ export const groupedProductFormSchema = z.object({
   selectionMode: z.enum(["automatic", "required"]),
   defaultVariantId: z.union([z.literal(""), uuidSchema]),
   addonIds: addonIdsSchema,
+  allergens: allergensSchema,
+  allergensConfirmed: allergensConfirmedSchema,
 }).superRefine((values, context) => {
   // Automatic selection is only meaningful when it resolves to an explicit
   // default; the database separately verifies that variant belongs to the group.
@@ -162,6 +172,8 @@ export const variantFormSchema = z.object({
   availability: z.enum(variantAvailabilityValues),
   visibility: z.enum(variantVisibilityValues),
   sortOrder: z.string().trim().regex(integerPattern, "Enter a whole number of zero or more."),
+  allergens: allergensSchema,
+  allergensConfirmed: allergensConfirmedSchema,
 }).superRefine((values, context) => {
   if (["available", "sold_out"].includes(values.availability) && values.priceNgn === "") {
     context.addIssue({

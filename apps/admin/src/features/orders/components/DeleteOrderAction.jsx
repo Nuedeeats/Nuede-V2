@@ -20,6 +20,9 @@ export function DeleteOrderAction({ order, onDeleted, size = "small" }) {
   const confirmed = confirmation.trim() === order.order_reference;
 
   if (admin?.role !== "owner") return null;
+  // Paid and refunded orders are financial records; the database refuses to
+  // delete them, so the action is not offered. Cancel fulfilment instead.
+  if (["paid", "refunded"].includes(order.payment_status)) return null;
 
   const close = () => {
     if (mutation.isPending) return;
@@ -42,5 +45,5 @@ export function DeleteOrderAction({ order, onDeleted, size = "small" }) {
     }
   };
 
-  return <><Button variant="destructive" size={size} onClick={() => setOpen(true)}><Trash2 className="size-4" aria-hidden="true" />Delete order</Button><Dialog open={open} onClose={close} title={`Permanently delete ${order.order_reference}?`} description="This destructive action cannot be undone." footer={<><Button variant="ghost" disabled={mutation.isPending} onClick={close}>Keep order</Button><Button variant="destructive" busy={mutation.isPending} disabled={!confirmed} onClick={submit}>Permanently delete</Button></>}><div className="grid gap-4"><p className="text-sm leading-6 text-muted">This removes the order, its item and add-on snapshots, and its Nuede payment records. It will also disappear from sales analytics.</p>{order.payment_status === "paid" ? <p className="rounded-control border border-warning/30 bg-amber-50 p-3 text-sm leading-6 text-brand-950"><strong>Paid order:</strong> deletion does not refund or cancel the Paystack transaction.</p> : null}<TextInput label={`Type ${order.order_reference} to confirm`} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" disabled={mutation.isPending} data-autofocus />{error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}</div></Dialog></>;
+  return <><Button variant="destructive" size={size} onClick={() => setOpen(true)}><Trash2 className="size-4" aria-hidden="true" />Delete order</Button><Dialog open={open} onClose={close} title={`Permanently delete ${order.order_reference}?`} description="This destructive action cannot be undone." footer={<><Button variant="ghost" disabled={mutation.isPending} onClick={close}>Keep order</Button><Button variant="destructive" busy={mutation.isPending} disabled={!confirmed} onClick={submit}>Permanently delete</Button></>}><div className="grid gap-4"><p className="text-sm leading-6 text-muted">This removes the order, its item and add-on snapshots, and its unpaid payment attempts. Only orders that were never paid can be deleted, and a Paystack order must be at least 24 hours old.</p><TextInput label={`Type ${order.order_reference} to confirm`} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" disabled={mutation.isPending} data-autofocus />{error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}</div></Dialog></>;
 }

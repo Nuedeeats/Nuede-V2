@@ -9,7 +9,9 @@
     "./cart": "./src/cart.js",
     "./checkout": "./src/checkout.js",
     "./customization": "./src/customization.js",
-    "./planner": "./src/planner.js",
+    "./order-limits": "./src/orderLimits.js",
+    "./meal-plans": "./src/mealPlans.js",
+    "./dates": "./src/dates.js",
     "./saved-meals": "./src/savedMeals.js"
   },
   "dependencies": {

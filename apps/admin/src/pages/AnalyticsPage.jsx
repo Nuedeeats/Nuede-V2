@@ -7,7 +7,7 @@ import { AnalyticsRangeControls } from "../features/analytics/components/Analyti
 import { AnalyticsSummaryCards } from "../features/analytics/components/AnalyticsSummaryCards.jsx";
 import { MostOrderedMealCard } from "../features/analytics/components/MostOrderedMealCard.jsx";
 import { OrderActivitySummary } from "../features/analytics/components/OrderActivitySummary.jsx";
-import { SalesRankingTable } from "../features/analytics/components/AnalyticsTables.jsx";
+import { MealPlanSalesTable, SalesRankingTable } from "../features/analytics/components/AnalyticsTables.jsx";
 import { DeliveryZoneChart, PaymentMixChart } from "../features/analytics/components/BreakdownCharts.jsx";
 import { SalesTrendChart } from "../features/analytics/components/SalesTrendChart.jsx";
 import { useSalesAnalytics } from "../features/analytics/hooks/useAnalytics.js";
@@ -37,6 +37,7 @@ export function AnalyticsPage() {
       <div className="mt-6 grid gap-6 xl:grid-cols-2"><PaymentMixChart rows={data.payment_method_sales} /><DeliveryZoneChart rows={data.delivery_zone_sales} /></div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2"><SalesRankingTable title="Top products" description="Ranked by base-product revenue; add-ons and delivery fees are reported separately." rows={data.product_sales} nameKey="product_name" rank /><SalesRankingTable title="Variant sales" description="Purchased variant snapshots grouped beneath their historical product labels." rows={data.variant_sales} nameKey="variant_name" secondaryNameKey="product_name" /></div>
       <div className="mt-6"><SalesRankingTable title="Add-on sales" description="Purchased add-on prices multiplied by the parent item quantity." rows={data.addon_sales} nameKey="addon_name" /></div>
+      <div className="mt-6"><MealPlanSalesTable rows={data.meal_plan_sales} /></div>
     </> : null}
   </>;
 }

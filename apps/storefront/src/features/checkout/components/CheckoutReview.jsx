@@ -1,17 +1,20 @@
 import { formatKobo } from "@nuede/domain/currency";
 import { formatNutritionValue, NUTRITION_FIELDS } from "@nuede/domain/nutrition";
 import { AlertTriangle } from "lucide-react";
+import { Link } from "react-router-dom";
 
+import { mealPlanPath } from "../../../app/routePaths.js";
 import { Card } from "../../../components/ui/Surface.jsx";
-import { formatPlannerDate, PLANNER_SLOTS } from "../../planner/utils/plannerModel.js";
+import { PlanSchedule } from "../../meal-plans/components/PlanSchedule.jsx";
+import { allergenLabelList, formatPlanDateRange, goalLabel } from "../../meal-plans/utils/mealPlanModel.js";
 import { CHECKOUT_SOURCE } from "../utils/checkoutModel.js";
 
-/** Renders aggregate checkout macros and their completeness status. */
-function NutritionReview({ nutrition }) {
+/** Renders aggregate checkout macros (order total, or a plan's average per day) and their completeness. */
+function NutritionReview({ nutrition, title = "Order nutrition" }) {
   if (!nutrition?.hasAny) return <p className="mt-3 text-sm text-muted">Nutrition information is unavailable for this order.</p>;
   return (
     <div className="mt-4 rounded-control bg-canvas p-4">
-      <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700">Order nutrition</p>
+      <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700">{title}</p>
       <dl className="mt-3 grid grid-cols-2 gap-3">
         {NUTRITION_FIELDS.map(({ key, label }) => (
           <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-sm font-semibold text-brand-950">{formatNutritionValue(key, nutrition[key])}{nutrition[`${key}Complete`] ? "" : "*"}</dd></div>
@@ -40,43 +43,56 @@ function CartReview({ items }) {
   );
 }
 
-/** Renders the dated occupied slots included in meal-plan checkout. */
-function MealPlanReview({ summary }) {
+/**
+ * Renders the chosen fixed plan: name, date range, price, the customer's goal
+ * and declared allergies (with a link to change them on the plan page), and a
+ * collapsible day-by-day list of the plan's meals.
+ */
+function MealPlanReview({ plan, selection }) {
+  if (!plan) return <p className="mt-5 text-sm text-muted">Choose a meal plan to continue.</p>;
+  const declared = [...allergenLabelList(selection.allergies), ...(selection.otherAllergies ? [`Other: ${selection.otherAllergies}`] : [])];
+  const dates = formatPlanDateRange(selection.startDate, plan.durationDays);
   return (
     <div className="mt-5 grid gap-4">
-      <p className="text-sm text-muted">{summary.selectedMealCount} / {summary.slotCapacity} slots · {summary.hydratedPlan.durationDays} days · {formatPlannerDate(summary.startDate, { day: "numeric", month: "short" })}–{formatPlannerDate(summary.endDate, { day: "numeric", month: "short" })}</p>
-      {summary.hydratedPlan.days.map((day) => {
-        const meals = PLANNER_SLOTS.flatMap(({ key, label }) => day.slots[key] ? [{ key, label, meal: day.slots[key] }] : []);
-        if (!meals.length) return null;
-        return (
-          <section key={day.date} className="rounded-control border border-line p-4" aria-labelledby={`checkout-day-${day.date}`}>
-            <h3 id={`checkout-day-${day.date}`} className="font-semibold text-brand-950">{formatPlannerDate(day.date, { weekday: "long", day: "numeric", month: "short" })}</h3>
-            <ul className="mt-3 grid gap-3">
-              {meals.map(({ key, label, meal }) => (
-                <li key={key} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3 text-sm">
-                  <span className="font-semibold text-brand-700">{label}</span>
-                  <span><span className="font-semibold text-brand-950">{meal.product?.name || "Unavailable meal"}</span>{meal.variant ? <span className="block text-xs text-muted">{meal.variant.name}</span> : null}{meal.addons.length ? <span className="block text-xs text-muted">Add-ons: {meal.addons.map((addon) => addon.name).join(", ")}</span> : null}{!meal.orderable ? <span className="mt-1 block text-xs text-danger">{meal.message}</span> : null}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      <div>
+        <div className="flex items-start justify-between gap-4"><p className="font-semibold text-brand-950">{plan.name}</p><p className="text-sm font-semibold text-brand-950">{plan.priceKobo === null ? "Unavailable" : formatKobo(plan.priceKobo)}</p></div>
+        <p className="mt-1 text-sm text-muted">{plan.shapeLabel}{dates ? ` · ${dates}` : ""}</p>
+        {selection.goal ? <p className="mt-1 text-sm text-muted">Goal: {goalLabel(selection.goal)}</p> : null}
+      </div>
+      <div className="rounded-control border border-line p-3 text-sm">
+        <div className="flex items-start justify-between gap-3">
+          <p><span className="font-semibold text-brand-950">Declared allergies:</span> <span className="text-muted">{declared.length ? declared.join(", ") : "None declared"}</span></p>
+          <Link className="inline-flex min-h-11 shrink-0 items-center font-semibold text-brand-700 underline underline-offset-4" to={mealPlanPath(plan.slug)}>Change<span className="sr-only"> allergies on the {plan.name} page</span></Link>
+        </div>
+        {declared.length ? <p className="text-xs text-muted">Our kitchen will see these on your order.</p> : null}
+      </div>
+      <details className="rounded-control border border-line">
+        <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold text-brand-950">Day-by-day meals</summary>
+        <div className="border-t border-line p-3"><PlanSchedule plan={plan} startDate={selection.startDate} idPrefix="checkout-plan-day" /></div>
+      </details>
     </div>
   );
 }
 
-/** Renders source items, delivery fee, nutrition, and estimated checkout total. */
-export function CheckoutReview({ source, cartItems, plannerSummary, nutrition, subtotalKobo, selectedZone, totalKobo }) {
+/**
+ * Renders source items, delivery fee, nutrition, and estimated checkout total.
+ * For a meal plan (`deliveryDays` set) delivery is the zone fee for each plan
+ * day, and the per-day breakdown is shown under the delivery line.
+ */
+export function CheckoutReview({ source, cartItems, mealPlan = null, mealPlanSelection = null, nutrition, subtotalKobo, selectedZone, deliveryDays = null, deliveryFeeKobo = null, totalKobo }) {
+  const perDay = Number.isInteger(deliveryDays) && deliveryDays >= 1;
+  let deliveryValue = "Choose an area";
+  if (selectedZone) deliveryValue = deliveryFeeKobo === null ? "Unavailable" : formatKobo(deliveryFeeKobo);
   return (
     <Card as="section" className="p-5 sm:p-6" aria-labelledby="checkout-review-title">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">Order review</p>
       <h2 id="checkout-review-title" className="mt-2 font-display text-2xl text-brand-950">{source === CHECKOUT_SOURCE.cart ? "Your basket" : "Your meal plan"}</h2>
-      {source === CHECKOUT_SOURCE.cart ? <CartReview items={cartItems} /> : <MealPlanReview summary={plannerSummary} />}
-      <NutritionReview nutrition={nutrition} />
+      {source === CHECKOUT_SOURCE.cart ? <CartReview items={cartItems} /> : <MealPlanReview plan={mealPlan} selection={mealPlanSelection} />}
+      <NutritionReview nutrition={nutrition} title={source === CHECKOUT_SOURCE.cart ? "Order nutrition" : "Average nutrition per day"} />
       <dl className="mt-5 border-t border-line pt-4 text-sm">
-        <div className="flex justify-between gap-4"><dt className="text-muted">Estimated food subtotal</dt><dd className="font-semibold text-brand-950">{subtotalKobo === null ? "Unavailable" : formatKobo(subtotalKobo)}</dd></div>
-        <div className="mt-3 flex justify-between gap-4"><dt className="text-muted">Delivery{selectedZone ? ` · ${selectedZone.name}` : ""}</dt><dd className="font-semibold text-brand-950">{selectedZone ? formatKobo(selectedZone.feeKobo) : "Choose an area"}</dd></div>
+        <div className="flex justify-between gap-4"><dt className="text-muted">{source === CHECKOUT_SOURCE.cart ? "Estimated food subtotal" : "Plan price"}</dt><dd className="font-semibold text-brand-950">{subtotalKobo === null ? "Unavailable" : formatKobo(subtotalKobo)}</dd></div>
+        <div className="mt-3 flex justify-between gap-4"><dt className="text-muted">Delivery{selectedZone ? ` · ${selectedZone.name}` : ""}</dt><dd className="font-semibold text-brand-950">{deliveryValue}</dd></div>
+        {perDay ? <p className="mt-1 text-xs leading-5 text-muted">{selectedZone ? `${formatKobo(selectedZone.feeKobo)} × ${deliveryDays} ${deliveryDays === 1 ? "day" : "days"} · ` : ""}Your plan is delivered each day, so delivery is charged for every day.</p> : null}
         <div className="mt-4 flex justify-between gap-4 border-t border-line pt-4 text-base"><dt className="font-semibold text-brand-950">Estimated total</dt><dd className="font-display text-2xl text-brand-950">{totalKobo === null ? "—" : formatKobo(totalKobo)}</dd></div>
       </dl>
       <p className="mt-4 text-xs leading-5 text-muted">We'll confirm availability, the delivery fee, and your final total before your order is placed.</p>

@@ -83,7 +83,10 @@ test("Cycle 6 centralizes Supabase access and uses TanStack Query plus selective
   assert.match(api, /categories!inner/);
   assert.match(hooks, /useQuery/);
   assert.match(realtime, /product_variants/);
-  assert.match(realtime, /createCatalogInvalidator\(queryClient, menuQueryKeys\)/);
+  // Meal-plan Cycle 5 adds the plan query key; the menu keys are still passed through.
+  assert.match(realtime, /createCatalogInvalidator\(queryClient, \{ \.\.\.menuQueryKeys, mealPlans: mealPlanQueryKeys\.all \}\)/);
+  assert.match(realtime, /table: "meal_plans"/);
+  assert.match(realtime, /table: "meal_plan_items"/);
   assert.match(await read("apps/storefront/src/features/menu/utils/catalogInvalidation.js"), /invalidateQueries/);
   assert.match(realtime, /removeChannel/);
   assert.doesNotMatch(visualFiles, /supabase|\.from\("/);

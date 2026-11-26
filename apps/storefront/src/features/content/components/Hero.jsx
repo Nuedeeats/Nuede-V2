@@ -7,7 +7,7 @@ import { ProductImage } from "../../menu/components/ProductImage.jsx";
 
 const slides = [
   { id: "menu", title: "Good food. Clear choices. Delivered.", text: "Prepared meals for everyday appetites. Explore the menu, choose your meal and make it yours with available options.", cta: "View menu", to: storefrontPaths.menu, secondary: { label: "Meal plans", to: storefrontPaths.mealPlans } },
-  { id: "meal-plans", title: "Meal plans, made for your goals.", text: "Five goal-based Nuede meal plans are coming soon. Tell us your goal and any allergies, and we'll recommend the plan that suits you.", cta: "See meal plans", to: storefrontPaths.mealPlans, secondary: { label: "View menu", to: storefrontPaths.menu } },
+  { id: "meal-plans", title: "Find the plan for your goal", text: "Answer two quick questions about your goal and any allergies, and we'll recommend one of five fixed Nuede meal plans.", cta: "Find my plan", to: storefrontPaths.mealPlans, secondary: { label: "View menu", to: storefrontPaths.menu } },
 ];
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";

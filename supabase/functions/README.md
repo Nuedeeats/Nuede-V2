@@ -1,10 +1,10 @@
 # Edge Functions
 
-Cycle 12 introduces `create-order`, the public guest-checkout entrypoint for the server-authoritative order engine. Its JavaScript handler delegates request validation, batched catalog loading, business validation, pricing, nutrition, snapshot construction, response formatting, and persistence to focused modules under `_shared/order`.
+Cycle 12 introduced the server-authoritative order engine under `_shared/order`. (Its original standalone `create-order` endpoint was removed on 26 November 2026, payment review gap 5; orders are now created only through `create-whatsapp-order` and `initialize-paystack`.) The engine delegates request validation, batched catalog loading, business validation, pricing, nutrition, snapshot construction, response formatting, and persistence to focused modules under `_shared/order`.
 
-The function reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only from the Edge runtime. It uses the service role to read hidden/current catalog state and invoke the backend-only `create_order_atomic(jsonb, jsonb)` RPC. Browser applications must never import this code or receive the service-role key.
+The checkout functions read `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only from the Edge runtime. It uses the service role to read hidden/current catalog state and invoke the backend-only `create_order_atomic(jsonb, jsonb)` RPC. Browser applications must never import this code or receive the service-role key.
 
-`create-order` intentionally has gateway JWT verification disabled because V2 checkout is anonymous. The function treats the entire body as hostile, applies a strict Zod contract, and grants no direct order-table or persistence-RPC privilege to public roles.
+The public checkout functions intentionally have gateway JWT verification disabled because V2 checkout is anonymous. Each treats the entire body as hostile, applies a strict Zod contract, and grants no direct order-table or persistence-RPC privilege to public roles.
 
 Cycle 13 adds `create-whatsapp-order`, a narrow JavaScript entrypoint that accepts only `paymentMethod = "whatsapp"`. It delegates permanent creation to the same Cycle 12 engine, so the current checkout setting, catalog, product/variant/add-on relationships, delivery zone, pricing, nutrition, snapshots, statuses, and atomic persistence remain shared authority. Only after that engine returns a permanent reference does the function derive a deterministic message and `wa.me` URL from the authoritative response.
 
@@ -21,3 +21,10 @@ Cycle 14 adds three anonymous HTTP entrypoints backed by the service role:
 - `verify-paystack-payment` treats the browser reference only as a lookup key. Known non-terminal attempts are checked server-to-server with Paystack and reconciled before a minimal safe result is returned.
 
 Required backend secrets/configuration are `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`, and `NUEDE_STOREFRONT_URL`. `NUEDE_WHATSAPP_NUMBER` is optional for the verified post-payment contact link. Paystack uses the same secret key for API authentication and webhook signing; there is no separate browser or webhook secret. Configure the deployed `paystack-webhook` URL in the Paystack dashboard and keep all keys out of Vite variables.
+
+## Payment review hardening (26 November 2026)
+
+- **Rate limits.** `create-whatsapp-order` and `initialize-paystack` share a budget of 20 order attempts per visitor (hashed IP) per 10 minutes; `verify-paystack-payment` allows 60 checks per 10 minutes. Excess requests get HTTP 429 `RATE_LIMITED`. Budgets live in `_shared/rateLimit.js`; counters use `public.consume_rate_limit`. The limiter fails open so a limiter fault never blocks sales.
+- **Order caps.** At most 50 of one meal per line, 30 lines per basket, and a ₦5,000,000 order total (`packages/validation/src/orderLimits.js`).
+- **Refunds.** `paystack-webhook` records `refund.processed` events through `record_paystack_refund_atomic`. Partial refunds reduce analytics revenue; a full refund marks the payment and order `refunded`.
+- **Failed is not final.** `verify-paystack-payment` re-checks failed attempts with Paystack, and "abandoned" stays pending, because a customer can retry on the same hosted checkout.

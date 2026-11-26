@@ -18,22 +18,25 @@ try {
   const server = await import(`${pathToFileURL(path.join(ssrRoot, "entry-server.js")).href}?v=${Date.now()}`);
   const { createRobotsTxt, createSitemap } = await import(pathToFileURL(path.join(appRoot, "src", "features", "seo", "utils", "seoAssets.js")).href);
   let catalog;
-  try { catalog = await server.loadPrerenderCatalog({ strictRedirects: production }); }
+  try { catalog = await server.loadPrerenderCatalog({ strictRedirects: production, strictMealPlans: production }); }
   catch (error) {
     if (production) throw new Error("Production SEO generation could not load the public catalog.", { cause: error });
     console.warn("SEO build: public catalog unavailable; generated static landing pages without product entries.");
-    catalog = { categories: [], products: [], redirects: [] };
+    catalog = { categories: [], products: [], redirects: [], mealPlans: [] };
   }
   const template = await readFile(path.join(distRoot, "index.html"), "utf8");
   const staticPaths = ["/", "/menu", "/meal-plans", "/high-protein-meals", "/delivery/abuja", "/about", "/faq", "/contact"];
   const publicProducts = catalog.products.filter((product) => product.slug && !["hidden", "archived", "price_pending"].includes(product.status));
   if (production && publicProducts.length === 0) throw new Error("Production SEO generation found no indexable products; refusing to publish an empty product sitemap.");
   const productPaths = publicProducts.map((product) => `/menu/${product.slug}`);
+  // Zero published plans is valid: /meal-plans then says plans are being prepared.
+  const publicMealPlans = (catalog.mealPlans || []).filter((plan) => plan.slug && ["available", "sold_out"].includes(plan.status) && Number.isSafeInteger(plan.priceKobo));
+  const mealPlanPaths = publicMealPlans.map((plan) => `/meal-plans/${plan.slug}`);
   const dataJson = JSON.stringify(catalog).replace(/</g, "\\u003c");
 
   const escape = (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   function headFor(pathname) {
-    const { metadata, schemas } = server.seoForPath(pathname, catalog.products);
+    const { metadata, schemas } = server.seoForPath(pathname, catalog.products, catalog.mealPlans);
     return [
       `<meta name="description" content="${escape(metadata.description)}">`,
       `<meta name="robots" content="${escape(metadata.robots)}">`,
@@ -55,7 +58,7 @@ try {
   }
   async function emit(pathname, { prerender = true } = {}) {
     const appHtml = prerender ? server.render(pathname, catalog) : "";
-    const metadata = server.seoForPath(pathname, catalog.products).metadata;
+    const metadata = server.seoForPath(pathname, catalog.products, catalog.mealPlans).metadata;
     const html = template
       .replace("<!--seo-head-->", headFor(pathname))
       .replace(/<title>.*?<\/title>/, `<title>${escape(metadata.title)}</title>`)
@@ -65,7 +68,7 @@ try {
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, html);
   }
-  for (const pathname of [...staticPaths, ...productPaths]) await emit(pathname);
+  for (const pathname of [...staticPaths, ...mealPlanPaths, ...productPaths]) await emit(pathname);
   const historicalRedirects = catalog.redirects.flatMap((redirect) => {
     const product = publicProducts.find((item) => item.id === redirect.product_id);
     return product && redirect.slug !== product.slug ? [{ from: `/menu/${redirect.slug}`, to: `/menu/${product.slug}`, product }] : [];
@@ -85,12 +88,12 @@ try {
   const notFound = template.replace("<!--seo-head-->", headFor("/404")).replace(/<title>.*?<\/title>/, "<title>Page not found | Nuede</title>").replace("<!--app-html-->", "").replace("<!--prerender-data-->", "");
   await writeFile(path.join(distRoot, "404.html"), notFound);
 
-  await writeFile(path.join(distRoot, "sitemap.xml"), createSitemap({ siteUrl, staticPaths, products: publicProducts }));
+  await writeFile(path.join(distRoot, "sitemap.xml"), createSitemap({ siteUrl, staticPaths, products: publicProducts, mealPlans: publicMealPlans }));
   await writeFile(path.join(distRoot, "robots.txt"), createRobotsTxt(siteUrl, { disallowAll: preview }));
-  const generated = await Promise.all([...staticPaths, ...productPaths].map(async (pathname) => readFile(pathname === "/" ? path.join(distRoot, "index.html") : path.join(distRoot, pathname.slice(1), "index.html"), "utf8")));
+  const generated = await Promise.all([...staticPaths, ...mealPlanPaths, ...productPaths].map(async (pathname) => readFile(pathname === "/" ? path.join(distRoot, "index.html") : path.join(distRoot, pathname.slice(1), "index.html"), "utf8")));
   if (generated.some((html) => !html.includes('rel="canonical"') || !html.includes('<meta name="description"') || !html.includes(`rel="canonical" href="${siteUrl}`) || !html.includes(`property="og:url" content="${siteUrl}`))) throw new Error("Generated SEO HTML failed canonical metadata assertions.");
   if (preview && generated.some((html) => !html.includes('<meta name="robots" content="noindex,nofollow">'))) throw new Error("Preview SEO HTML failed noindex assertions.");
-  console.log(`SEO build: prerendered ${staticPaths.length} landing routes, ${productPaths.length} product routes, and ${historicalRedirects.length} historical slug redirects.`);
+  console.log(`SEO build: prerendered ${staticPaths.length} landing routes, ${mealPlanPaths.length} meal-plan routes, ${productPaths.length} product routes, and ${historicalRedirects.length} historical slug redirects.`);
 } finally {
   await rm(ssrRoot, { recursive: true, force: true });
 }

@@ -14,6 +14,7 @@ const presentations = Object.freeze({
   confirming: { icon: LoaderCircle, tone: "neutral", badge: "Confirming", title: "Confirming your payment", message: "We're confirming your payment with Paystack. This page will update automatically." },
   successful: { icon: CheckCircle2, tone: "success", badge: "Paid", title: "Payment confirmed", message: "Your payment has been confirmed. Your order details are below." },
   pending: { icon: Clock3, tone: "warning", badge: "Pending", title: "Payment pending", message: "We're still waiting for confirmation from Paystack. Please check again in a moment." },
+  refunded: { icon: RefreshCw, tone: "neutral", badge: "Refunded", title: "This payment was refunded", message: "Paystack has refunded this payment. Contact Nuede if you have any questions about it." },
   failed: { icon: CircleAlert, tone: "danger", badge: "Not confirmed", title: "We couldn't confirm this payment", message: "You can return to the menu and try again when you're ready." },
 });
 
@@ -22,7 +23,7 @@ export function PaymentPage() {
   const [searchParams] = useSearchParams();
   const reference = searchParams.get("reference") || "";
   const paymentQuery = usePaystackPayment(reference);
-  const state = paymentResultState({ reference, isPending: paymentQuery.isPending, isError: paymentQuery.isError, payment: paymentQuery.data });
+  const state = paymentResultState({ reference, isPending: paymentQuery.isPending, isError: paymentQuery.isError, errorCode: paymentQuery.error?.code, payment: paymentQuery.data });
   const presentation = presentations[state];
   const Icon = presentation.icon;
   const payment = paymentQuery.data;

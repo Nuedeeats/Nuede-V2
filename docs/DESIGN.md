@@ -56,7 +56,7 @@ No unapproved font file or external font request is allowed.
 - Desktop storefront navigation is inline; mobile navigation is a labelled modal menu.
 - Admin uses a persistent sidebar at laptop widths and a modal menu below that threshold.
 - Storefront cards collapse from three columns to two and then one.
-- Planner uses grid regions on large screens and day-card composition on narrow screens.
+- Meal plans use a single-column quiz and recommendation, then plan cards (three, two, one columns); a plan page puts its day-by-day menu beside a sticky order panel on large screens and stacks it on narrow screens. Allergy warnings use the existing danger colours with text and an icon, never colour alone.
 - Checkout stacks the summary below the form before adopting a side panel on laptop layouts.
 - Admin tables use a labelled horizontal scroll region and retain a practical minimum width rather than compressing columns into illegibility.
 

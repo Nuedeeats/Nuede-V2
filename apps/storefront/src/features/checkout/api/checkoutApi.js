@@ -1,3 +1,5 @@
+import { DIETITIAN_PHONE } from "@nuede/validation/meal-plans";
+
 import { supabase, supabaseConfigurationError } from "../../../lib/supabaseClient.js";
 import { normalizeCheckoutSettings, normalizeDeliveryZone } from "../utils/checkoutModel.js";
 
@@ -45,9 +47,16 @@ const customerErrorMessages = Object.freeze({
   VARIANT_NOT_AVAILABLE: "One of your meal options is no longer available. Please choose another option.",
   INVALID_ADDON: "One of your add-ons has changed. Please review your selections.",
   ADDON_NOT_AVAILABLE: "One of your add-ons is no longer available. Please choose another option.",
+  RATE_LIMITED: "We've received a lot of requests from your connection. Please wait a few minutes and try again.",
+  ORDER_TOTAL_TOO_LARGE: "This order is larger than we can accept online. Please contact Nuede to arrange it.",
   ORDER_VALUE_OUT_OF_RANGE: "We couldn't calculate this order. Please review the quantities and try again.",
   PAYMENT_NOT_FOUND: "We couldn't find this payment. Please check that you're using your latest payment link.",
   INVALID_PAYMENT_REFERENCE: "This payment link is incomplete or no longer valid.",
+  MEAL_PLAN_NOT_AVAILABLE: "This meal plan isn't available to order right now. Please choose another plan.",
+  MEAL_PLAN_SOLD_OUT: "This meal plan is sold out right now. Please choose another plan or check back soon.",
+  MEAL_PLAN_MEAL_UNAVAILABLE: "One of the meals in this plan is currently unavailable, so the plan can't be ordered right now. Please choose another plan or check back soon.",
+  INVALID_START_DATE: "Please choose a start date from tomorrow up to 30 days ahead.",
+  ALLERGY_ACKNOWLEDGEMENT_REQUIRED: `This plan needs your allergy acknowledgement. Please read the allergy guidance and tick the box, or call our dietitian on ${DIETITIAN_PHONE} before ordering.`,
 });
 
 /** Maps a backend error code to safe customer copy without exposing internals. */

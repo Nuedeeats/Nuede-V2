@@ -1,3 +1,4 @@
+import { MAX_LINE_QUANTITY } from "@nuede/domain/cart";
 import { formatKobo } from "@nuede/domain/currency";
 import { formatNutritionValue } from "@nuede/domain/nutrition";
 import { Check, Minus, Plus } from "lucide-react";
@@ -5,6 +6,7 @@ import { Check, Minus, Plus } from "lucide-react";
 import { Button, IconButton } from "../../../components/ui/Button.jsx";
 import { Dialog } from "../../../components/ui/Dialog.jsx";
 import { Badge } from "../../../components/ui/Surface.jsx";
+import { allergenLabelList } from "../../meal-plans/utils/mealPlanModel.js";
 import { ProductImage } from "../../menu/components/ProductImage.jsx";
 import { FavoriteButton } from "../../saved-meals/components/FavoriteButton.jsx";
 import { useProductCustomization } from "../hooks/useProductCustomization.js";
@@ -110,8 +112,20 @@ function AddonSelector({ addons, selectedIds, onToggle }) {
   );
 }
 
+/**
+ * Returns the allergen sentence for a meal and its chosen option: "Contains:
+ * Dairy, Eggs", a confirmed "none of the listed allergens", or "not yet
+ * confirmed" when the admin hasn't reviewed the meal or option.
+ */
+function allergenSummary(product, variant) {
+  const keys = [...new Set([...(product.allergens || []), ...(variant?.allergens || [])])];
+  const confirmed = product.allergensConfirmed && (!variant || variant.allergensConfirmed);
+  if (keys.length) return `Contains: ${allergenLabelList(keys).join(", ")}${confirmed ? "" : " (allergen information not yet confirmed)"}`;
+  return confirmed ? "Contains none of the nine listed allergens." : "Allergen information not yet confirmed.";
+}
+
 /** Coordinates variant, add-on, quantity, price, and nutrition customization. */
-export function ProductDetailDialog({ product, open, onClose, onConfigured, initialConfiguration = null, submitLabel = "Add to basket", allowQuantity = true }) {
+export function ProductDetailDialog({ product, open, onClose, onConfigured, initialConfiguration = null, submitLabel = "Add to basket" }) {
   const customization = useProductCustomization(product, (configuration) => {
     onConfigured?.(configuration);
     onClose();
@@ -167,12 +181,17 @@ export function ProductDetailDialog({ product, open, onClose, onConfigured, init
           <VariantSelector product={product} variants={customization.visibleVariants} selectedId={customization.variantId} onChange={customization.chooseVariant} />
           <AddonSelector addons={customization.compatibleAddons} selectedIds={customization.addonIds} onToggle={customization.toggleAddon} />
 
+          <section aria-labelledby={`allergens-${product.id}`}>
+            <h3 id={`allergens-${product.id}`} className="font-semibold text-brand-950">Allergens</h3>
+            <p className="mt-2 text-sm leading-6 text-muted">{allergenSummary(product, product.isGrouped ? customization.selectedVariant : null)}</p>
+          </section>
+
           <section aria-labelledby={`nutrition-${product.id}`}>
             <h3 id={`nutrition-${product.id}`} className="font-semibold text-brand-950">Nutrition for this selection</h3>
             <div className="mt-3"><ConfiguredNutrition nutrition={nutrition} quantity={customization.quantity} /></div>
           </section>
 
-          {allowQuantity ? <section className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line p-4" aria-labelledby={`quantity-${product.id}`}>
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line p-4" aria-labelledby={`quantity-${product.id}`}>
             <div>
               <h3 id={`quantity-${product.id}`} className="font-semibold text-brand-950">Quantity</h3>
               <p className="mt-1 text-sm text-muted">Choose how many meals you'd like.</p>
@@ -180,9 +199,9 @@ export function ProductDetailDialog({ product, open, onClose, onConfigured, init
             <div className="flex items-center gap-3" role="group" aria-label={`Quantity for ${product.name}`}>
               <IconButton label="Decrease quantity" disabled={customization.quantity <= 1} onClick={customization.decrementQuantity}><Minus className="size-4" aria-hidden="true" /></IconButton>
               <output className="min-w-8 text-center text-lg font-semibold text-brand-950" aria-live="polite" aria-label={`Quantity ${customization.quantity}`}>{customization.quantity}</output>
-              <IconButton label="Increase quantity" onClick={customization.incrementQuantity}><Plus className="size-4" aria-hidden="true" /></IconButton>
+              <IconButton label="Increase quantity" disabled={customization.quantity >= MAX_LINE_QUANTITY} onClick={customization.incrementQuantity}><Plus className="size-4" aria-hidden="true" /></IconButton>
             </div>
-          </section> : <p className="rounded-control bg-brand-100 p-3 text-sm text-brand-950">A planner slot represents one meal serving.</p>}
+          </section>
 
           {customization.catalogNotice ? <p className="rounded-control bg-amber-50 p-3 text-sm text-warning" role="status">{customization.catalogNotice}</p> : null}
           {firstIssue ? <p className="rounded-control bg-canvas p-3 text-sm text-muted" role="status">{firstIssue.message}</p> : null}

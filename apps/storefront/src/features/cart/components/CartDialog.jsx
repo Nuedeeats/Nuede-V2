@@ -1,3 +1,4 @@
+import { MAX_LINE_QUANTITY } from "@nuede/domain/cart";
 import { formatKobo } from "@nuede/domain/currency";
 import { formatNutritionValue, NUTRITION_FIELDS } from "@nuede/domain/nutrition";
 import { AlertTriangle, Minus, PackageX, Plus, Trash2 } from "lucide-react";
@@ -100,7 +101,7 @@ function CartLine({ item, index, onIncrement, onDecrement, onRemove, onEdit }) {
         <div className="flex items-center gap-2" role="group" aria-label={`Quantity for ${name}`}>
           <IconButton label={`Decrease ${name} quantity`} disabled={quantity <= 1} onClick={() => onDecrement(item)}><Minus className="size-4" aria-hidden="true" /></IconButton>
           <output className="min-w-9 text-center font-semibold text-brand-950" aria-live="polite" aria-label={`${name} quantity ${quantity}`}>{quantity}</output>
-          <IconButton label={`Increase ${name} quantity`} onClick={() => onIncrement(item)}><Plus className="size-4" aria-hidden="true" /></IconButton>
+          <IconButton label={`Increase ${name} quantity`} disabled={quantity >= MAX_LINE_QUANTITY} onClick={() => onIncrement(item)}><Plus className="size-4" aria-hidden="true" /></IconButton>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {item.orderable ? <Button variant="ghost" size="small" onClick={() => onEdit(item)}>Edit</Button> : null}

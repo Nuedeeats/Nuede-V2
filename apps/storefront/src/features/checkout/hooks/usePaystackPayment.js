@@ -16,7 +16,7 @@ export function usePaystackPayment(reference) {
     // provider outage does not create an unbounded background request loop.
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      if (["paid", "failed"].includes(status)) return false;
+      if (["paid", "failed", "refunded"].includes(status)) return false;
       return query.state.dataUpdateCount < 6 ? 3_000 : false;
     },
     refetchIntervalInBackground: false,

@@ -3,7 +3,6 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { containsBackendSecret, validatePublicEnvironment } from "./public-environment.js";
 import { readRequestText } from "../supabase/functions/_shared/requestBody.js";
-import { handleCreateOrderRequest } from "../supabase/functions/create-order/handler.js";
 import { handleCreateWhatsappOrderRequest } from "../supabase/functions/create-whatsapp-order/handler.js";
 import { handleInitializePaystackRequest } from "../supabase/functions/initialize-paystack/handler.js";
 import { handleVerifyPaystackPaymentRequest } from "../supabase/functions/verify-paystack-payment/handler.js";
@@ -12,7 +11,7 @@ import { persistOrderAtomically } from "../supabase/functions/_shared/order/pers
 import { verifyPaystackTransaction } from "../supabase/functions/_shared/paystack/client.js";
 
 const logger = { error() {} };
-for (const handler of [handleCreateOrderRequest, handleCreateWhatsappOrderRequest, handleInitializePaystackRequest, handleVerifyPaystackPaymentRequest]) {
+for (const handler of [handleCreateWhatsappOrderRequest, handleInitializePaystackRequest, handleVerifyPaystackPaymentRequest]) {
   test(`Cycle 18 ${handler.name} rejects oversized JSON before commerce work`, async () => {
     const response = await handler(new Request("https://test.invalid", { method: "POST", body: JSON.stringify({ data: "x".repeat(128 * 1024) }) }), { logger });
     assert.equal(response.status, 413);

@@ -9,7 +9,9 @@ import { HomePage } from "../pages/HomePage.jsx";
 import { MenuPage } from "../pages/MenuPage.jsx";
 import { NotFoundPage } from "../pages/NotFoundPage.jsx";
 import { ProductPage } from "../pages/ProductPage.jsx";
-import { AboutPage, ContactPage, DeliveryAbujaPage, FaqPage, HighProteinMealsPage, MealPlansPage } from "../pages/SeoLandingPages.jsx";
+import { MealPlanDetailPage } from "../pages/MealPlanDetailPage.jsx";
+import { MealPlansPage } from "../pages/MealPlansPage.jsx";
+import { AboutPage, ContactPage, DeliveryAbujaPage, FaqPage, HighProteinMealsPage } from "../pages/SeoLandingPages.jsx";
 const PaymentPage = lazy(() => import("../pages/PaymentPage.jsx").then((module) => ({ default: module.PaymentPage })));
 import { SavedPage } from "../pages/SavedPage.jsx";
 
@@ -22,6 +24,7 @@ export function StorefrontRoutes() {
       <Route path="menu" element={<MenuPage />} />
       <Route path="menu/:slug" element={<ProductPage />} />
       <Route path="meal-plans" element={<MealPlansPage />} />
+      <Route path="meal-plans/:slug" element={<MealPlanDetailPage />} />
       <Route path="high-protein-meals" element={<HighProteinMealsPage />} />
       <Route path="delivery/abuja" element={<DeliveryAbujaPage />} />
       <Route path="about" element={<AboutPage />} />

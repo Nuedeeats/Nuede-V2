@@ -8,10 +8,10 @@ import { checkoutSubmissionSchema } from "@nuede/validation/checkout";
 import { loadOrderContext, validateOrderContext } from "../supabase/functions/_shared/order/catalog.js";
 import { createAuthoritativeOrder } from "../supabase/functions/_shared/order/engine.js";
 import { OrderError } from "../supabase/functions/_shared/order/errors.js";
+import { resolveFixedMealPlan } from "../supabase/functions/_shared/order/mealPlan.js";
 import { addKobo, calculateItemPrice, multiplyKobo } from "../supabase/functions/_shared/order/pricing.js";
 import { flattenOrderItems } from "../supabase/functions/_shared/order/request.js";
 import { buildOrderSnapshot } from "../supabase/functions/_shared/order/snapshots.js";
-import { handleCreateOrderRequest } from "../supabase/functions/create-order/handler.js";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relativePath) => readFile(path.join(repositoryRoot, relativePath), "utf8");
@@ -28,7 +28,11 @@ const IDs = Object.freeze({
   unavailableAddon: "40000000-0000-4000-8000-000000000002",
   wrongAddon: "40000000-0000-4000-8000-000000000003",
   zone: "50000000-0000-4000-8000-000000000001",
+  mealPlan: "60000000-0000-4000-8000-000000000001",
 });
+
+// A fixed instant on 2 September 2026 in Africa/Lagos, so 2026-09-04 is in the start window.
+const NOW = new Date("2026-09-02T09:00:00Z");
 
 const customer = Object.freeze({
   fullName: " Ada Okafor ",
@@ -61,18 +65,24 @@ function mealPlanPayload() {
     customer: { ...customer },
     deliveryZoneId: IDs.zone,
     paymentMethod: "whatsapp",
-    durationDays: 2,
+    mealPlanId: IDs.mealPlan,
     startDate: "2026-09-04",
-    days: [
-      {
-        date: "2026-09-04",
-        slots: { breakfast: null, lunch: { ...standardConfiguration, quantity: 1, addonIds: [] }, dinner: null, snack: null },
-      },
-      {
-        date: "2026-09-05",
-        slots: { breakfast: null, lunch: null, dinner: { productId: IDs.grouped, variantId: IDs.variant, addonIds: [IDs.addon], quantity: 1 }, snack: null },
-      },
+    preferences: { goal: "build_muscle", allergies: [], otherAllergies: "", allergyAcknowledged: false },
+  };
+}
+
+// Server-side rows for a 2-day lunch + dinner fixed plan priced below its meals.
+function mealPlanRows() {
+  return {
+    plan: { id: IDs.mealPlan, name: "Nuede Build", status: "available", price_kobo: 3_000_000, duration_days: 2, included_slots: ["lunch", "dinner"] },
+    items: [
+      { day_number: 1, meal_slot: "lunch", product_id: IDs.standard, variant_id: null },
+      { day_number: 1, meal_slot: "dinner", product_id: IDs.grouped, variant_id: IDs.variant },
+      { day_number: 2, meal_slot: "lunch", product_id: IDs.standard, variant_id: null },
+      { day_number: 2, meal_slot: "dinner", product_id: IDs.grouped, variant_id: IDs.variant },
     ],
+    products: [{ id: IDs.standard, allergens: [] }, { id: IDs.grouped, allergens: [] }],
+    variants: [{ id: IDs.variant, product_id: IDs.grouped, allergens: [] }],
   };
 }
 
@@ -144,20 +154,19 @@ function queryClient(responses, calls) {
   };
 }
 
-test("Cycle 12 request schema preserves Cycle 11 contracts, trims customer data, and rejects malformed schedules", () => {
+test("Cycle 12 request schema preserves the cart contract, trims customer data, and accepts only the fixed meal-plan contract", () => {
   const cart = checkoutSubmissionSchema.parse(cartPayload());
   assert.equal(cart.customer.fullName, "Ada Okafor");
   assert.equal(cart.items[0].quantity, 2);
-  assert.equal(checkoutSubmissionSchema.safeParse({ ...mealPlanPayload(), durationDays: 3 }).success, false);
-  const nonConsecutive = mealPlanPayload();
-  nonConsecutive.days[1].date = "2026-09-06";
-  assert.equal(checkoutSubmissionSchema.safeParse(nonConsecutive).success, false);
-  const arbitrarySlot = mealPlanPayload();
-  arbitrarySlot.days[0].slots.midnight = standardConfiguration;
-  assert.equal(checkoutSubmissionSchema.safeParse(arbitrarySlot).success, false);
-  const multipliedSlot = mealPlanPayload();
-  multipliedSlot.days[0].slots.lunch.quantity = 2;
-  assert.equal(checkoutSubmissionSchema.safeParse(multipliedSlot).success, false);
+  assert.equal(checkoutSubmissionSchema.parse(mealPlanPayload()).mealPlanId, IDs.mealPlan);
+  // The old customer-built schedule contract is gone (meal-plan Cycle 3).
+  assert.equal(checkoutSubmissionSchema.safeParse({ ...mealPlanPayload(), durationDays: 2 }).success, false);
+  assert.equal(checkoutSubmissionSchema.safeParse({ ...mealPlanPayload(), days: [] }).success, false);
+  assert.equal(checkoutSubmissionSchema.safeParse({ ...mealPlanPayload(), startDate: "2026-02-30" }).success, false);
+  assert.equal(checkoutSubmissionSchema.safeParse({ ...mealPlanPayload(), mealPlanId: "nuede-build" }).success, false);
+  const withoutPreferences = mealPlanPayload();
+  delete withoutPreferences.preferences;
+  assert.equal(checkoutSubmissionSchema.safeParse(withoutPreferences).success, false);
 });
 
 test("Cycle 12 rejects all client-supplied financial, availability, and nutrition authority", () => {
@@ -278,17 +287,26 @@ test("Cycle 12 preserves complete, partial, and unavailable nutrition without co
   assert.equal(unavailable.order.total_calories, null);
 });
 
-test("Cycle 12 meal-plan pricing preserves slots and adds delivery exactly once", () => {
-  const { request, validated } = parsedAndValidated(mealPlanPayload());
-  const snapshot = buildOrderSnapshot(request, validated);
+test("Cycle 12 fixed meal-plan pricing uses the plan price, preserves slots, and charges delivery for each plan day", () => {
+  const request = checkoutSubmissionSchema.parse(mealPlanPayload());
+  const mealPlan = resolveFixedMealPlan(request, mealPlanRows(), { now: NOW });
+  const validated = validateOrderContext(request, mealPlan.items, context());
+  const snapshot = buildOrderSnapshot(request, validated, mealPlan);
   assert.deepEqual(snapshot.items.map((item) => [item.scheduled_for, item.meal_slot]), [
     ["2026-09-04", "lunch"],
+    ["2026-09-04", "dinner"],
+    ["2026-09-05", "lunch"],
     ["2026-09-05", "dinner"],
   ]);
   assert.equal(snapshot.order.meal_plan_start_date, "2026-09-04");
   assert.equal(snapshot.order.meal_plan_end_date, "2026-09-05");
-  assert.equal(snapshot.order.subtotal_kobo, 1_750_000);
-  assert.equal(snapshot.order.total_kobo, 1_950_000);
+  // Meals would sum to 2 × (8,000 + 8,500) = ₦33,000; the plan price wins.
+  assert.equal(snapshot.items.reduce((sum, item) => sum + item.line_total_kobo, 0), 3_300_000);
+  assert.equal(snapshot.order.subtotal_kobo, 3_000_000);
+  // The ₦2,000 zone fee is charged for each of the plan's 2 days.
+  assert.equal(snapshot.order.delivery_fee_kobo, 400_000);
+  assert.equal(snapshot.order.total_kobo, 3_400_000);
+  assert.ok(snapshot.items.every((item) => item.quantity === 1 && item.addons.length === 0));
 });
 
 test("Cycle 12 engine reprices stale browser selections and returns only persisted server authority", async () => {
@@ -312,29 +330,13 @@ test("Cycle 12 engine reprices stale browser selections and returns only persist
   assert.equal(persistedSnapshot.order.payment_status, undefined);
 });
 
-test("Cycle 12 HTTP handler handles CORS, method, JSON, safe errors, and success", async () => {
-  assert.equal((await handleCreateOrderRequest(new Request("http://local", { method: "OPTIONS" }))).status, 204);
-  assert.equal((await handleCreateOrderRequest(new Request("http://local", { method: "GET" }))).status, 405);
-  assert.equal((await handleCreateOrderRequest(new Request("http://local", { method: "POST", body: "{" }))).status, 400);
-  const logs = [];
-  const invalid = await handleCreateOrderRequest(new Request("http://local", { method: "POST", body: JSON.stringify({}) }), {
-    client: null,
-    logger: { error: (...args) => logs.push(args) },
-  });
-  assert.equal(invalid.status, 400);
-  assert.equal((await invalid.json()).error.code, "INVALID_REQUEST");
-  assert.deepEqual(Object.keys(logs[0][1]).sort(), ["code", "stage"]);
-  const success = await handleCreateOrderRequest(new Request("http://local", { method: "POST", body: JSON.stringify(cartPayload()) }), {
-    client: null,
-    createOrder: async () => ({ orderId: "70000000-0000-4000-8000-000000000001" }),
-  });
-  assert.equal(success.status, 201);
-  assert.equal((await success.json()).order.orderId, "70000000-0000-4000-8000-000000000001");
-});
-
 test("Cycle 12 source keeps service-role use backend-only and defers Paystack/WhatsApp flows", async () => {
-  const indexSource = await read("supabase/functions/create-order/index.js");
-  const handlerSource = await read("supabase/functions/create-order/handler.js");
+  // The standalone create-order endpoint was removed (payment review gap 5):
+  // every public order now goes through a payment-specific function.
+  await assert.rejects(read("supabase/functions/create-order/handler.js"), { code: "ENOENT" });
+  assert.doesNotMatch(await read("supabase/config.toml"), /functions.create-order]/);
+  const indexSource = await read("supabase/functions/create-whatsapp-order/index.js");
+  const handlerSource = await read("supabase/functions/_shared/order/engine.js");
   const storefrontSource = await read("apps/storefront/src/pages/CheckoutPage.jsx");
   const migration = await read("supabase/migrations/20260903000200_create_secure_order_persistence.sql");
   assert.match(indexSource, /SUPABASE_SERVICE_ROLE_KEY/);

@@ -1,6 +1,15 @@
+import { MAX_CART_LINES, MAX_LINE_QUANTITY } from "../../validation/src/orderLimits.js";
+
+export { MAX_CART_LINES, MAX_LINE_QUANTITY };
+
 /** Returns whether a value is a quantity the cart can safely accumulate. */
 function positiveSafeInteger(value) {
   return Number.isSafeInteger(value) && value > 0;
+}
+
+/** Keeps a valid quantity within the per-line checkout limit. */
+function clampLineQuantity(value) {
+  return Math.min(value, MAX_LINE_QUANTITY);
 }
 
 /** Removes duplicate add-on IDs and returns them in a stable identity order. */
@@ -23,7 +32,9 @@ export function normalizeCartConfiguration(configuration) {
     productId,
     variantId,
     addonIds: Object.freeze(canonicalizeAddonIds(addonIds)),
-    quantity,
+    // Quantities above the checkout limit are reduced to it rather than
+    // dropped, so an older stored cart still loads.
+    quantity: clampLineQuantity(quantity),
   });
 }
 
@@ -46,7 +57,8 @@ export function isSameCartConfiguration(left, right) {
 
 /**
  * Sanitizes a list of cart entries and merges entries with the same identity.
- * Invalid entries and quantity sums that exceed JavaScript's safe range are dropped.
+ * Invalid entries are dropped, merged quantities stop at the per-line limit, and
+ * new lines beyond the basket's line limit are not added.
  */
 export function normalizeCartItems(items = []) {
   if (!Array.isArray(items)) return [];
@@ -57,11 +69,10 @@ export function normalizeCartItems(items = []) {
     if (!normalized || !key) continue;
     const existing = merged.get(key);
     if (!existing) {
-      merged.set(key, normalized);
+      if (merged.size < MAX_CART_LINES) merged.set(key, normalized);
       continue;
     }
-    const quantity = existing.quantity + normalized.quantity;
-    if (!positiveSafeInteger(quantity)) continue;
+    const quantity = clampLineQuantity(existing.quantity + normalized.quantity);
     merged.set(key, Object.freeze({ ...existing, quantity }));
   }
   return [...merged.values()];
@@ -81,14 +92,14 @@ export function removeCartItem(items, key) {
 export function setCartItemQuantity(items, key, quantity) {
   if (!positiveSafeInteger(quantity)) return normalizeCartItems(items);
   return normalizeCartItems(items).map((item) => (
-    createCartItemKey(item) === key ? Object.freeze({ ...item, quantity }) : item
+    createCartItemKey(item) === key ? Object.freeze({ ...item, quantity: clampLineQuantity(quantity) }) : item
   ));
 }
 
-/** Increases one cart line by one without crossing the safe-integer boundary. */
+/** Increases one cart line by one without crossing the per-line limit. */
 export function incrementCartItem(items, key) {
   const item = normalizeCartItems(items).find((candidate) => createCartItemKey(candidate) === key);
-  if (!item || !Number.isSafeInteger(item.quantity + 1)) return normalizeCartItems(items);
+  if (!item || item.quantity >= MAX_LINE_QUANTITY) return normalizeCartItems(items);
   return setCartItemQuantity(items, key, item.quantity + 1);
 }
 

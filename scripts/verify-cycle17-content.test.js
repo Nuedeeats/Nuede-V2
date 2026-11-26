@@ -69,7 +69,8 @@ test("storefront WhatsApp normalization rejects empty, malformed and invalid num
   }
 });
 test("Cycle 17 content covers documented FAQ subjects and nutrition variation", () => {
-  assert.equal(faqs.length, 7);
+  // Meal-plan Cycle 5 replaced the meal-plan answer and added "What if I have allergies?".
+  assert.equal(faqs.length, 8);
   for (const word of ["ingredient substitutions", "preparation", "portion"]) assert.ok(nutritionDisclaimer.includes(word));
 });
 test("Cycle 17 featured quick-add reuses availability and variant validation", () => {

@@ -1,20 +1,12 @@
 import { z } from "zod";
 
 import { productConfigurationSchema } from "./customization.js";
-import { plannerConfigurationSchema, plannerDateSchema, plannerDurationSchema } from "./planner.js";
+import { mealPlanPreferencesSchema } from "./mealPlans.js";
+import { calendarDateSchema } from "./dates.js";
+import { MAX_CART_LINES } from "./orderLimits.js";
 
 const stableIdSchema = z.string().uuid("Choose a valid option.");
 const optionalTrimmed = (maximum) => z.string().trim().max(maximum);
-
-/** Advances a YYYY-MM-DD value without introducing host-timezone offsets. */
-function addCalendarDays(calendarDate, amount) {
-  // Calendar-only values are advanced in UTC so daylight-saving or host time
-  // zones cannot change the serialized meal-plan schedule.
-  const [year, month, day] = calendarDate.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day + amount));
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
-}
 
 export const paymentMethodSchema = z.enum(["paystack", "whatsapp"]);
 
@@ -59,39 +51,25 @@ const cartContractSchema = z.object({
   customer: customerDeliverySchema,
   deliveryZoneId: stableIdSchema,
   paymentMethod: paymentMethodSchema,
-  items: z.array(productConfigurationSchema).min(1, "The basket must contain at least one item."),
+  items: z.array(productConfigurationSchema)
+    .min(1, "The basket must contain at least one item.")
+    .max(MAX_CART_LINES, `A basket can hold at most ${MAX_CART_LINES} different meals.`),
 }).strict();
 
+// Fixed meal plans (approved 2 November 2026): the browser names a plan, a
+// start date and the customer's answers only. The server loads the plan's
+// meals, price and allergens itself, so no meal list or price can be sent.
+// The start-date window and allergy acknowledgement are enforced server-side
+// against the current plan, not here.
 const mealPlanContractSchema = z.object({
   orderType: z.literal("meal_plan"),
   customer: customerDeliverySchema,
   deliveryZoneId: stableIdSchema,
   paymentMethod: paymentMethodSchema,
-  durationDays: plannerDurationSchema,
-  startDate: plannerDateSchema,
-  days: z.array(z.object({
-    date: plannerDateSchema,
-    slots: z.object({
-      breakfast: plannerConfigurationSchema.nullable(),
-      lunch: plannerConfigurationSchema.nullable(),
-      dinner: plannerConfigurationSchema.nullable(),
-      snack: plannerConfigurationSchema.nullable(),
-    }).strict(),
-  }).strict()).min(2).max(7),
-}).strict().superRefine((value, context) => {
-  const occupied = value.days.some((day) => Object.values(day.slots).some(Boolean));
-  if (!occupied) context.addIssue({ code: "custom", path: ["days"], message: "The meal plan must contain at least one meal." });
-  if (value.days.length !== value.durationDays) {
-    context.addIssue({ code: "custom", path: ["days"], message: "The meal-plan days must match its duration." });
-  }
-  value.days.forEach((day, index) => {
-    // Consecutive dates prevent a client from disguising an arbitrary schedule
-    // as a shorter plan with a mismatched duration.
-    if (day.date !== addCalendarDays(value.startDate, index)) {
-      context.addIssue({ code: "custom", path: ["days", index, "date"], message: "Meal-plan dates must be consecutive from the start date." });
-    }
-  });
-});
+  mealPlanId: stableIdSchema,
+  startDate: calendarDateSchema,
+  preferences: mealPlanPreferencesSchema,
+}).strict();
 
 export const checkoutSubmissionSchema = z.discriminatedUnion("orderType", [cartContractSchema, mealPlanContractSchema]).superRefine((value, context) => {
   if (value.paymentMethod === "paystack" && !value.customer.email) {

@@ -28,12 +28,19 @@ assert.ok(firstProductSlug, "sitemap contains a product route");
 const productHtml = await readFile(path.join(dist, "menu", firstProductSlug, "index.html"), "utf8");
 for (const pattern of [/application\/ld\+json/, /"@type":"Product"/, /"availability":"https:\/\/schema\.org\//, /Add to basket/, /<h1/]) assert.match(productHtml, pattern);
 assert.match(await readFile(path.join(dist, "404.html"), "utf8"), /noindex,follow/);
-// Fixed meal plans launch as a prerendered "Coming soon" page; /planner remains a
-// non-prerendered noindex shell so old links load and redirect client-side.
+// Fixed meal plans (Cycle 5): /meal-plans is prerendered with every published
+// plan, or with "being prepared" copy when none is published. Each published
+// plan has its own indexable prerendered page with Product data and a sitemap
+// entry. /planner remains a non-prerendered noindex shell so old links redirect.
 const mealPlans = await readFile(path.join(dist, "meal-plans", "index.html"), "utf8");
-assert.match(mealPlans, /Meal plans · Coming soon/);
-for (const name of ["Nuede Lean", "Nuede Build", "Nuede Gain", "Nuede Balance", "Nuede Nourish"]) assert.match(mealPlans, new RegExp(`>${name}</h2>`), `meal plans page lists ${name}`);
-assert.match(mealPlans, /href="\/menu"/);
-assert.doesNotMatch(mealPlans, /href="\/planner"|source=meal-plan|Build your meal plan/);
+assert.doesNotMatch(mealPlans, /Coming soon|href="\/planner"|Build your meal plan/);
+const planSlugs = [...sitemap.matchAll(/\/meal-plans\/([a-z0-9-]+)<\/loc>/g)].map((match) => match[1]);
+if (planSlugs.length === 0) assert.match(mealPlans, /Our meal plans are being prepared\./);
+for (const slug of planSlugs) {
+  assert.match(mealPlans, new RegExp(`href="/meal-plans/${slug}"`), `meal plans page links to ${slug}`);
+  const planHtml = await readFile(path.join(dist, "meal-plans", slug, "index.html"), "utf8");
+  for (const pattern of [/"@type":"Product"/, /"priceCurrency":"NGN"/, /<h1/, /Day-by-day menu/]) assert.match(planHtml, pattern, `${slug} plan page`);
+  assert.doesNotMatch(planHtml, /<meta name="robots" content="noindex/, `${slug} plan page is indexable`);
+}
 assert.match(await readFile(path.join(dist, "planner", "index.html"), "utf8"), /noindex,follow/);
 console.log(`Cycle 19 generated SEO verification passed for ${productDirectories.length} product routes.`);

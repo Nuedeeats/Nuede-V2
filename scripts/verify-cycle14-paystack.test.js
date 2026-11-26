@@ -8,6 +8,7 @@ import { paymentResultState } from "../apps/storefront/src/features/checkout/uti
 import { isSafePaystackAuthorizationUrl, redirectToPaystackCheckout } from "../apps/storefront/src/features/checkout/utils/paystackCheckout.js";
 import { createAuthoritativeOrder } from "../supabase/functions/_shared/order/engine.js";
 import { OrderError } from "../supabase/functions/_shared/order/errors.js";
+import { resolveFixedMealPlan } from "../supabase/functions/_shared/order/mealPlan.js";
 import { initializePaystackTransaction } from "../supabase/functions/_shared/paystack/client.js";
 import { buildPaidWhatsappHandoff, normalizePaymentResult, persistPaystackOrderAtomically } from "../supabase/functions/_shared/paystack/persistence.js";
 import { signPaystackPayload } from "../supabase/functions/_shared/paystack/signature.js";
@@ -271,4 +272,62 @@ test("Cycle 14 source keeps secrets/backend mutations out of storefront and fulf
   assert.doesNotMatch(migration, /set fulfilment_status/);
   assert.match(webhook, /readRequestText\(request, 1024 \* 1024\)/);
   assert.doesNotMatch(webhook, /request\.json\(\)/);
+});
+
+test("Cycle 14 Paystack charges a fixed meal plan its plan price plus delivery for each plan day", async () => {
+  const productId = "20000000-0000-4000-8000-000000000001";
+  const zoneId = "50000000-0000-4000-8000-000000000001";
+  const planId = "60000000-0000-4000-8000-000000000001";
+  const candidate = {
+    orderType: "meal_plan",
+    customer: { fullName: "Ada Okafor", phone: "08000000000", email: "ada@example.com", address: "14 Quiet Street, Abuja", landmark: "" },
+    deliveryZoneId: zoneId,
+    paymentMethod: "paystack",
+    mealPlanId: planId,
+    startDate: "2026-09-04",
+    preferences: { goal: "lose_weight", allergies: ["dairy"], otherAllergies: "", allergyAcknowledged: true },
+  };
+  const rows = {
+    plan: { id: planId, name: "Nuede Lean", status: "available", price_kobo: "1500000", duration_days: 2, included_slots: ["lunch"] },
+    items: [1, 2].map((day) => ({ day_number: day, meal_slot: "lunch", product_id: productId, variant_id: null })),
+    products: [{ id: productId, allergens: ["dairy"] }],
+    variants: [],
+  };
+  const catalog = {
+    products: [{ id: productId, name: "Meal A", product_type: "standard", price_kobo: 800_000, calories: 500, protein_g: "30.00", carbohydrates_g: "45.00", fat_g: "12.00", status: "available", requires_variant_selection: false, default_variant_id: null }],
+    variants: [], addons: [], assignments: [],
+    deliveryZone: { id: zoneId, name: "Central", fee_kobo: 200_000, is_active: true },
+    checkoutSettings: { paystack_enabled: true, whatsapp_enabled: true },
+  };
+  let persisted;
+  let providerAmount;
+  const result = await createPaystackCheckout(candidate, null, {
+    secretKey: "test-secret",
+    storefrontUrl: "http://localhost:5173/",
+    createReference: () => reference,
+    createOrder: (payload, client, options) => createAuthoritativeOrder(payload, client, {
+      ...options,
+      loadMealPlan: async (_client, request) => resolveFixedMealPlan(request, rows, { now: new Date("2026-09-02T09:00:00Z") }),
+      loadContext: async () => catalog,
+    }),
+    persistAttempt: async (_client, snapshot, paymentReference) => {
+      persisted = snapshot;
+      assert.equal(paymentReference, reference);
+      return { order_id: "70000000-0000-4000-8000-000000000002", order_reference: "NUE-001402", created_at: "2026-09-02T09:00:00Z", payment_status: "unpaid", fulfilment_status: "pending" };
+    },
+    initializeTransaction: async (input) => {
+      providerAmount = input.amountKobo;
+      return { authorization_url: "https://checkout.paystack.com/secure-code", reference, access_code: "secure-code" };
+    },
+  });
+  // Two ₦8,000 meals would be ₦16,000; the plan's own ₦15,000 price is charged.
+  assert.equal(persisted.order.subtotal_kobo, 1_500_000);
+  // Delivery is ₦2,000 for each of the plan's 2 days.
+  assert.equal(persisted.order.delivery_fee_kobo, 400_000);
+  assert.equal(persisted.order.total_kobo, 1_900_000);
+  assert.equal(persisted.order.meal_plan_name, "Nuede Lean");
+  assert.deepEqual(persisted.order.customer_allergies, ["dairy"]);
+  assert.equal(persisted.order.allergy_acknowledged, true);
+  assert.equal(providerAmount, 1_900_000);
+  assert.equal(result.amountKobo, 1_900_000);
 });

@@ -1,5 +1,38 @@
 # Feature authority and roadmap
 
+## Fixed meal plans — Cycle 5: storefront quiz, plan pages, checkout and cleanup
+
+**Meal plans page.** `/meal-plans` now opens with a two-step quiz ("Step 1 of 2"): one goal, then allergies (the nine allergens, "No allergies", which clears the others, and "Other allergies", which reveals a text field). "See my recommendation" highlights one plan with its reason, for example "Matches your goal: Build muscle · No declared allergens". A plan containing a declared allergen is never recommended; if every orderable plan conflicts, the page shows the dietitian's number (+234 907 601 0745) instead. Below, every published plan is a card with image, name, goal, tagline, price, "5 days · Breakfast, Lunch, Dinner", average kcal and protein per day and "Contains" allergen chips. Conflicting plans carry a red allergy warning; sold-out and currently unavailable plans are labelled but still browsable. "Skip and see all plans" jumps straight to the list. Returning customers go straight to their result, with "Change answers". With no published plan the page says "Our meal plans are being prepared."
+
+**Plan pages.** `/meal-plans/<slug>` shows the description, price, goal, the fixed day-by-day menu (slot, meal, option, kcal, protein, daily totals), average nutrition per day, the allergen list and the nutrition disclaimer. The order panel has a start date (tomorrow to 30 days ahead, Lagos time), the allergy question, and, when a declared allergen is in the plan or "Other allergies" is filled in, the allergy guidance with a required acknowledgement tick. "Continue to checkout" saves the choice and opens meal-plan checkout. Unknown or unpublished slugs show the Not Found page.
+
+**Checkout.** Meal-plan checkout reads the saved choice and the live plan. It blocks, and says how to fix, a missing plan, an unavailable or sold-out plan, an unavailable meal, an expired or out-of-range start date (with a date picker), and a missing acknowledgement (with the guidance and its tick). The subtotal is the plan price; nutrition is the average per day. The review shows the plan, dates, price, declared allergies with a "Change" link, and a collapsible day-by-day list. Orders go through WhatsApp or Paystack using the Cycle 3 contract (plan ID, start date and answers only). After an order, the saved plan and answers are cleared.
+
+**Cleanup and copy.** The customer-built planner, its page, storage and tests are deleted; only the `/planner` redirect remains, and the old `nuede:v2:meal-plan` browser key is removed on first visit. Meal details show allergens ("Contains: Dairy, Eggs" or "Allergen information not yet confirmed"). The hero, homepage tile, FAQ ("How do Nuede meal plans work?" and "What if I have allergies?"), About and Delivery pages and SEO text describe live plans. Published plans are prerendered with Product/Offer data and listed in the sitemap.
+
+## Fixed meal plans — Cycle 4: admin allergen tagging, meal plan builder, orders
+
+**Allergens on meals.** The standard meal, grouped meal and option editors in admin each have an Allergens section. It holds the nine allergen checkboxes and a separate "Allergen information confirmed for this meal" tick. Changing any allergen clears the tick until she ticks it again. The Menu list shows each meal's allergen chips (including its options') and an "Allergens not confirmed" badge where needed. A new Allergens filter and an "Allergens to confirm" count help her work through the list. Deleting a meal that a plan still uses now says "This meal is used in a meal plan. Remove it from the plan first."
+
+**Meal Plans section.** It sits after Menu and shows the five plans as cards. Each card has the image, status, price, length, slots, goals, meals filled (for example "14 / 15"), derived allergens and average kcal and protein per day.
+
+- **Edit details:** name, tagline, description, image, price in NGN and goals. The slug is read-only.
+- **Edit meals:** length (1–14 days), included slots, and a meal (plus option for grouped meals) for every day and slot. It shows live per-day totals, plan averages and allergens, and warning badges on hidden, archived, sold-out, unpriced or unavailable meals. It also has "Copy day 1 to every day" and an unsaved-changes warning. Saving replaces the whole schedule in one call.
+- **Status:** Publish, Mark sold out and Hide. Publish stays disabled, with the reasons listed, until the plan has a price, a complete schedule, only orderable meals and confirmed allergens. A published plan warns when a meal becomes unorderable or unconfirmed. Plans are never deleted.
+- **Recommendation preview:** she picks a goal and allergies and sees what the customer quiz would recommend and why. Hidden plans can be included, so she can check the setup before launch.
+
+**Orders and analytics.** Every order detail opens with a red allergy panel: the declared allergens and the "Other" text, or "None declared", plus whether a meal-plan customer acknowledged the allergy guidance. Meal-plan orders also show the plan name, dates and goal above the day-by-day meals. The Orders list adds an "Allergies" badge and the plan name, and Analytics adds a "Meal plan sales" table.
+
+Customers see no change: the storefront still shows "Coming soon".
+
+## Fixed meal plans — Cycle 3: server order engine, WhatsApp message and analytics
+
+The Edge Functions can now create a meal-plan order from just a plan ID, a start date and the customer's answers (goal, declared allergens, "Other allergies" text and allergy acknowledgement). The old customer-built `days`/`durationDays` contract is gone and the strict schema rejects any price, meal list or other extra field. The server loads the plan's meals and allergens itself and refuses a hidden, missing, sold-out, unpriced or incomplete plan (409), a start date outside tomorrow to 30 days ahead in Africa/Lagos (422), and a plan that needs allergy guidance without `allergyAcknowledged: true` (422). Guidance is needed when a declared allergen is in the plan or "Other allergies" is filled in. Every plan meal still passes the normal per-meal availability checks; if one fails the order is refused as `MEAL_PLAN_MEAL_UNAVAILABLE`. The customer pays the plan's fixed price plus the zone's delivery fee for each day of the plan (basket orders still pay one fee), while each meal is still snapshotted with its own name, price and nutrition. The order stores the plan, dates, goal, allergies, "Other" text and acknowledgement, and the WhatsApp message now opens with the plan, its dates, the goal and a marked allergy block. Analytics no longer count plan meals as meal, option or add-on revenue and report verified revenue per plan instead. Customers see no change: `/meal-plans` and `/checkout?source=meal-plan` still show "Coming soon", and basket ordering, Paystack and WhatsApp are unchanged.
+
+## Fixed meal plans — Cycle 2: database and shared packages
+
+The database can now store meal and option allergens (with an "allergens confirmed" flag), the five fixed plans with their prices, lengths, meal slots, goals and day-by-day meals, and each order's plan, goal, declared allergies, "Other allergies" text and allergy acknowledgement. A plan cannot be shown to customers until it has a price, a complete schedule and confirmed allergens on every meal. Admins save a plan's schedule in one all-or-nothing call. `@nuede/validation/meal-plans` holds the goal, allergen and meal-slot keys and the form schemas. `@nuede/domain/meal-plans` recommends a plan that never contains a declared allergen, detects allergy conflicts, decides when allergy guidance is required, and expands a schedule into dates. The catalog form schemas accept an optional allergen list. There is no visible change: the five plans are hidden, the storefront still shows "Coming soon", and the admin console, Edge Functions and checkout contract are unchanged until Cycles 3 and 4.
+
 ## Fixed meal plans — Cycle 1: launch-safe "Coming soon"
 
 The client approved replacing the customer-built 2–7 day planner (feature 10) with five fixed, admin-managed meal plans and a goal-and-allergy recommendation quiz on 2 November 2026. [MEAL-PLANS.md](MEAL-PLANS.md) is the build specification.
@@ -60,7 +93,7 @@ Status terms used by the project are:
 | 7 | Product details and customization |
 | 8 | Nutrition engine and local favorites |
 | 9 | Shopping cart |
-| 10 | Multi-day meal planner |
+| 10 | Multi-day meal planner (replaced by fixed meal plans, 2 November 2026) |
 | 11 | Delivery and checkout frontend |
 | 12 | Server-authoritative order engine |
 | 13 | WhatsApp checkout |

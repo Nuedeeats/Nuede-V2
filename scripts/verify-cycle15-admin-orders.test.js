@@ -139,7 +139,9 @@ test("owner order deletion is confirmed in the UI and routed through the central
   assert.match(api, /\.rpc\("delete_admin_order"/);
   assert.match(action, /admin\?\.role !== "owner"/);
   assert.match(action, /confirmation\.trim\(\) === order\.order_reference/);
-  assert.match(action, /does not refund or cancel the Paystack transaction/i);
+  // Payment review gap 3: paid and refunded orders are financial records.
+  assert.match(action, /\["paid", "refunded"\]\.includes\(order\.payment_status\)\) return null/);
+  assert.match(action, /Only orders that were never paid can be deleted/);
   assert.match(action, /Permanently delete/);
   assert.match(list, /DeleteOrderAction/);
   assert.match(detail, /DeleteOrderAction/);

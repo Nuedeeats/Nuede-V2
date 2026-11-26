@@ -1,4 +1,4 @@
-import { absoluteUrl, isIndexableProduct } from "../utils/seoMetadata.js";
+import { absoluteUrl, isIndexableMealPlan, isIndexableProduct } from "../utils/seoMetadata.js";
 
 function schemaPrice(kobo) {
   const value = BigInt(kobo); const whole = value / 100n; const fraction = value % 100n;
@@ -33,6 +33,25 @@ export function productSchema(product) {
     };
   }
   return schema;
+}
+
+/**
+ * Returns Product/Offer structured data for a published, priced meal plan, or
+ * null. The offer is the plan's fixed price; availability follows its status.
+ */
+export function mealPlanSchema(plan) {
+  if (!isIndexableMealPlan(plan)) return null;
+  const url = absoluteUrl(`/meal-plans/${plan.slug}`);
+  return {
+    "@context": "https://schema.org", "@type": "Product", name: `${plan.name} Meal Plan`, url,
+    description: plan.description || plan.tagline || undefined,
+    image: plan.imageUrl || undefined,
+    offers: {
+      "@type": "Offer", priceCurrency: "NGN", price: schemaPrice(plan.priceKobo),
+      availability: `https://schema.org/${plan.status === "available" ? "InStock" : "OutOfStock"}`,
+      url,
+    },
+  };
 }
 
 export function faqSchema(faqs) {

@@ -32,7 +32,20 @@ test("the retired /planner route redirects to the fixed meal plans page", async 
 });
 
 test("Cycle 1 admin routes are declared exactly", () => {
-  assert.deepEqual([...adminRouteList].sort(), ["/analytics", "/dashboard", "/delivery", "/feedback", "/login", "/menu", "/orders", "/settings", "/testimonials"]);
+  // /meal-plans was added by fixed meal plans Cycle 4 (approved 2 November 2026).
+  assert.deepEqual([...adminRouteList].sort(), ["/analytics", "/dashboard", "/delivery", "/feedback", "/login", "/meal-plans", "/menu", "/orders", "/settings", "/testimonials"]);
+});
+
+test("admin navigation lists Meal Plans right after Menu with the calendar-range icon", async () => {
+  const { adminNavigation } = await import("../apps/admin/src/app/routePaths.js");
+  const labels = adminNavigation.map(({ label }) => label);
+  assert.equal(labels[labels.indexOf("Menu") + 1], "Meal Plans");
+  assert.deepEqual(adminNavigation.find(({ label }) => label === "Meal Plans"), { label: "Meal Plans", path: "/meal-plans", icon: "calendar-range" });
+  const layout = await readFile(path.join(repositoryRoot, "apps/admin/src/components/layout/AdminLayout.jsx"), "utf8");
+  assert.match(layout, /"calendar-range": CalendarRange/);
+  const router = await readFile(path.join(repositoryRoot, "apps/admin/src/app/router.jsx"), "utf8");
+  assert.match(router, /const MealPlansPage = lazy\(\(\) => import\("\.\.\/pages\/MealPlansPage\.jsx"\)/);
+  assert.match(router, /path: "\/meal-plans", element: <Suspense/);
 });
 
 test("applications do not import one another", async () => {
@@ -54,8 +67,9 @@ test("application source stays outside unapproved future integration boundaries"
   const storefrontFiles = (await walk("apps/storefront/src")).filter((file) => /\.jsx?$/.test(file));
   const savedMealsStorage = path.normalize("apps/storefront/src/features/saved-meals/storage/savedMealsStorage.js");
   const cartStorage = path.normalize("apps/storefront/src/features/cart/storage/cartStorage.js");
-  const plannerStorage = path.normalize("apps/storefront/src/features/planner/storage/plannerStorage.js");
-  const approvedStorageFiles = new Set([savedMealsStorage, cartStorage, plannerStorage]);
+  // Fixed meal plans (Cycle 5) replaced the planner's storage with the saved plan selection.
+  const mealPlanSelectionStorage = path.normalize("apps/storefront/src/features/meal-plans/storage/mealPlanSelectionStorage.js");
+  const approvedStorageFiles = new Set([savedMealsStorage, cartStorage, mealPlanSelectionStorage]);
   const storefrontForbiddenPatterns = [
     /from\s+["']firebase/,
     /PaystackPop|window\.Paystack|initializeTransaction/,
@@ -95,6 +109,7 @@ test("mock content remains application-owned fixtures", async () => {
     "packages/domain/src/cart.js",
     "packages/domain/src/catalog.js",
     "packages/domain/src/currency.js",
+    "packages/domain/src/mealPlans.js",
     "packages/domain/src/nutrition.js",
     "packages/domain/src/orders.js",
     "packages/validation/src/cart.js",
@@ -102,7 +117,9 @@ test("mock content remains application-owned fixtures", async () => {
     "packages/validation/src/checkout.js",
     "packages/validation/src/content.js",
     "packages/validation/src/customization.js",
-    "packages/validation/src/planner.js",
+    "packages/validation/src/dates.js",
+    "packages/validation/src/mealPlans.js",
+    "packages/validation/src/orderLimits.js",
     "packages/validation/src/savedMeals.js",
   ]);
   for (const file of sharedFiles) {

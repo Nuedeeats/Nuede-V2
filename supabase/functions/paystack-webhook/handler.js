@@ -1,7 +1,7 @@
 import { readRequestText } from "../_shared/requestBody.js";
 import { OrderError, publicErrorBody } from "../_shared/order/errors.js";
-import { reconcilePaystackPayment } from "../_shared/paystack/persistence.js";
-import { paystackWebhookEnvelopeSchema, paystackWebhookSchema } from "../_shared/paystack/schema.js";
+import { reconcilePaystackPayment, recordPaystackRefund } from "../_shared/paystack/persistence.js";
+import { paystackRefundWebhookSchema, paystackWebhookEnvelopeSchema, paystackWebhookSchema } from "../_shared/paystack/schema.js";
 import { verifyPaystackSignature } from "../_shared/paystack/signature.js";
 
 /** Serializes the minimal JSON response used by the provider webhook. */
@@ -9,11 +9,25 @@ function json(body, status) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
+/**
+ * Builds the key that makes a refund idempotent. Paystack documents
+ * refund_reference (sometimes null); the refund id is used if sent; otherwise
+ * the transaction and amount identify it. In that last case two separate
+ * partial refunds of the same amount on one payment, both without references,
+ * would count once; a repeated webhook can never count twice.
+ */
+export function refundKey(refund) {
+  if (refund.refund_reference !== null && refund.refund_reference !== undefined) return `ref:${refund.refund_reference}`;
+  if (refund.id !== undefined) return `id:${refund.id}`;
+  return `txn:${refund.transaction_reference}:${refund.amount}`;
+}
+
 /** Verifies, validates, and idempotently reconciles one raw Paystack webhook. */
 export async function processPaystackWebhook(rawPayload, signature, client, {
   secretKey,
   verifySignature = verifyPaystackSignature,
   reconcile = reconcilePaystackPayment,
+  recordRefund = recordPaystackRefund,
 } = {}) {
   // Verify the exact raw bytes before JSON parsing or any database access;
   // re-serialization would change the signed content and unauthenticated events
@@ -30,8 +44,25 @@ export async function processPaystackWebhook(rawPayload, signature, client, {
   }
   const envelope = paystackWebhookEnvelopeSchema.safeParse(candidate);
   if (!envelope.success) throw new OrderError("INVALID_WEBHOOK", "The webhook payload is invalid.", { status: 400, stage: "webhook_payload" });
+  // Only a processed refund moves money back. Pending, processing, failed and
+  // needs-attention refunds change nothing locally and are acknowledged.
+  if (envelope.data.event === "refund.processed") {
+    const refund = paystackRefundWebhookSchema.safeParse(candidate);
+    if (!refund.success) throw new OrderError("INVALID_WEBHOOK", "The webhook payload is invalid.", { status: 400, stage: "webhook_payload" });
+    if (refund.data.data.status.toLowerCase() !== "processed") {
+      throw new OrderError("INVALID_WEBHOOK", "The webhook event and refund status do not match.", { status: 400, stage: "webhook_payload" });
+    }
+    const data = refund.data.data;
+    const result = await recordRefund(client, {
+      transactionReference: data.transaction_reference,
+      refundKey: refundKey(data),
+      amountKobo: data.amount,
+      currency: data.currency,
+    });
+    return { received: true, matched: Boolean(result), refund: true, applied: result?.applied === true };
+  }
   // Acknowledge unrelated signed events so Paystack does not retry them, while
-  // keeping the mutation surface limited to charge terminal states.
+  // keeping the mutation surface limited to charge terminal states and refunds.
   if (!["charge.success", "charge.failed"].includes(envelope.data.event)) return { received: true, matched: false, ignored: true };
   const parsed = paystackWebhookSchema.safeParse(candidate);
   if (!parsed.success) throw new OrderError("INVALID_WEBHOOK", "The webhook payload is invalid.", { status: 400, stage: "webhook_payload" });

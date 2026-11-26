@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { MAX_LINE_QUANTITY } from "./orderLimits.js";
+
 const stableCatalogIdSchema = z.string().uuid("Use a valid catalog ID.");
-// PostgreSQL order_items.quantity is a signed integer, so validation rejects
-// values that JavaScript could represent but the persistence layer cannot.
-const databaseQuantitySchema = z.number().int().positive().max(2_147_483_647);
+// A business cap well inside PostgreSQL's signed-integer order_items.quantity,
+// so crafted requests cannot place absurd quantities.
+const databaseQuantitySchema = z.number().int().positive().max(MAX_LINE_QUANTITY, `Order at most ${MAX_LINE_QUANTITY} of one meal at a time.`);
 
 export const productConfigurationSchema = z.object({
   productId: stableCatalogIdSchema,

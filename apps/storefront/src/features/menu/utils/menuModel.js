@@ -1,4 +1,5 @@
 import { calculateNutrition, NUTRITION_STATUS } from "@nuede/domain/nutrition";
+import { ALLERGEN_KEYS } from "@nuede/validation/meal-plans";
 
 export const HIGH_PROTEIN_MINIMUM_GRAMS = 30;
 
@@ -37,6 +38,18 @@ function normalizedNutrition(source) {
   }]);
 }
 
+const allergenOrder = new Map(ALLERGEN_KEYS.map((key, index) => [key, index]));
+
+/**
+ * Returns a row's allergen keys: unique, known and in the shared display order.
+ * Unknown keys are dropped; the database check already rejects them.
+ */
+function normalizedAllergens(row) {
+  const keys = Array.isArray(row?.allergens) ? row.allergens : [];
+  return [...new Set(keys)].filter((key) => allergenOrder.has(key))
+    .sort((left, right) => allergenOrder.get(left) - allergenOrder.get(right));
+}
+
 /** Converts one embedded variant row to the storefront model. */
 function normalizeVariant(variant, imageUrlForPath) {
   const imagePath = variant.image_path || null;
@@ -52,6 +65,9 @@ function normalizeVariant(variant, imageUrlForPath) {
     status: variant.status,
     isOrderable: isOrderableVariant(variant),
     sortOrder: variant.sort_order,
+    allergens: normalizedAllergens(variant),
+    // Only an admin-confirmed empty list means "contains none of the nine".
+    allergensConfirmed: variant.allergens_confirmed === true,
   };
 }
 
@@ -157,6 +173,8 @@ export function normalizeMenuProduct(product, imageUrlForPath = () => "") {
     imageUrl: imagePath ? imageUrlForPath(imagePath) : "",
     sortOrder: product.sort_order,
     updatedAt: product.updated_at || null,
+    allergens: normalizedAllergens(product),
+    allergensConfirmed: product.allergens_confirmed === true,
   };
 }
 

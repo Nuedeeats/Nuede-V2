@@ -1,5 +1,6 @@
 import nuedeLogo from "@nuede/config/nuede-logo.svg";
 import {
+  CalendarRange,
   ChartNoAxesCombined,
   LayoutDashboard,
   LogOut,
@@ -24,6 +25,7 @@ const icons = {
   "layout-dashboard": LayoutDashboard,
   "receipt-text": ReceiptText,
   utensils: Utensils,
+  "calendar-range": CalendarRange,
   "chart-no-axes-combined": ChartNoAxesCombined,
   "map-pinned": MapPinned,
   "message-square-quote": MessageSquareQuote,

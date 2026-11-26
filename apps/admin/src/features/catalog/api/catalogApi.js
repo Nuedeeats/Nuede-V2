@@ -6,9 +6,9 @@ import { removeCatalogImage, uploadCatalogImage } from "./imageApi.js";
 const productFields = [
   "id", "category_id", "product_type", "name", "slug", "description", "price_kobo",
   "calories", "protein_g", "carbohydrates_g", "fat_g", "image_path", "status",
-  "requires_variant_selection", "default_variant_id", "sort_order", "updated_at",
+  "requires_variant_selection", "default_variant_id", "sort_order", "updated_at", "allergens", "allergens_confirmed",
   "category:categories!products_category_fk(id,name,is_enabled)",
-  "product_variants!product_variants_product_fk(id,product_id,name,description,price_kobo,calories,protein_g,carbohydrates_g,fat_g,image_path,status,sort_order,updated_at)",
+  "product_variants!product_variants_product_fk(id,product_id,name,description,price_kobo,calories,protein_g,carbohydrates_g,fat_g,image_path,status,sort_order,updated_at,allergens,allergens_confirmed)",
   "product_addon_assignments(addon_id,sort_order)",
 ].join(",");
 
@@ -284,7 +284,7 @@ export async function saveVariant({ productId, id, record, imageFile, previousIm
       ? client.from("product_variants").update({ ...record, image_path: imagePath }).eq("id", id).eq("product_id", productId)
       : client.from("product_variants").insert({ ...record, id: variantId, product_id: productId, image_path: imagePath });
     const { data, error } = await query
-      .select("id,product_id,name,description,price_kobo,calories,protein_g,carbohydrates_g,fat_g,image_path,status,sort_order,updated_at").single();
+      .select("id,product_id,name,description,price_kobo,calories,protein_g,carbohydrates_g,fat_g,image_path,status,sort_order,updated_at,allergens,allergens_confirmed").single();
     throwIfError(error);
     if (previousImagePath && imagePath !== previousImagePath) {
       await removeCatalogImage(previousImagePath).catch(() => undefined);

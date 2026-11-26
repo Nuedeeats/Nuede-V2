@@ -1,4 +1,5 @@
 import { formatKobo } from "../../../packages/domain/src/currency.js";
+import { ALLERGENS, GOALS } from "../../../packages/validation/src/mealPlans.js";
 
 import { OrderError } from "./order/errors.js";
 
@@ -16,6 +17,18 @@ const dateFormatter = new Intl.DateTimeFormat("en-NG", {
   year: "numeric",
   timeZone: "UTC",
 });
+
+// "Wed 4 Nov" in the plan header. en-US parts are used because en-GB now
+// abbreviates September as "Sept"; the order is assembled explicitly below.
+const shortDateFormatter = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+const GOAL_LABELS = new Map(GOALS.map(({ key, label }) => [key, label]));
+const ALLERGEN_LABELS = new Map(ALLERGENS.map(({ key, label }) => [key, label]));
 
 /** Creates a consistently staged failure for WhatsApp handoff generation. */
 function handoffFailure(message, cause) {
@@ -70,11 +83,55 @@ function formatScheduleDate(calendarDate) {
   return dateFormatter.format(date);
 }
 
-/** Formats a meal plan into dated, slot-labelled WhatsApp lines. */
-function mealPlanLines(order) {
-  if (!order.schedule?.days?.length) throw handoffFailure("The saved meal-plan schedule could not be formatted.");
+/** Formats a calendar date as "Wed 4 Nov" in UTC so its day cannot shift. */
+function formatShortDate(calendarDate) {
+  const date = new Date(`${calendarDate}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) throw handoffFailure("The saved meal-plan dates could not be formatted.");
+  const parts = Object.fromEntries(shortDateFormatter.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.weekday} ${parts.day} ${parts.month}`;
+}
+
+/** Formats "Meal plan: Nuede Lean · 5 days · Wed 4 Nov – Sun 8 Nov". */
+function mealPlanHeading(plan) {
+  const length = `${plan.durationDays} ${plan.durationDays === 1 ? "day" : "days"}`;
+  const dates = plan.startDate === plan.endDate
+    ? formatShortDate(plan.startDate)
+    : `${formatShortDate(plan.startDate)} – ${formatShortDate(plan.endDate)}`;
+  return `Meal plan: ${plan.name} · ${length} · ${dates}`;
+}
+
+/**
+ * Formats the clearly marked allergy block for the kitchen: declared allergen
+ * labels and the customer's "Other" text, or "None declared", plus whether the
+ * customer acknowledged the allergy guidance.
+ */
+function allergyLines(allergies) {
+  if (!allergies || !Array.isArray(allergies.declared)) {
+    throw handoffFailure("The saved allergy answers could not be formatted.");
+  }
+  const declared = allergies.declared.map((key) => ALLERGEN_LABELS.get(key) || key);
+  const details = [
+    ...(declared.length ? [`Declared: ${declared.join(", ")}`] : []),
+    ...(allergies.other ? [`Other: ${allergies.other}`] : []),
+  ];
+  let acknowledgement = "Not required";
+  if (allergies.guidanceRequired) acknowledgement = allergies.acknowledged ? "Yes" : "No";
   return [
-    `Meal plan: ${order.schedule.durationDays} days`,
+    "⚠️ ALLERGIES — PLEASE CHECK",
+    ...(details.length ? details : ["None declared"]),
+    `Allergy guidance acknowledged: ${acknowledgement}`,
+  ];
+}
+
+/** Formats a fixed meal plan: plan, goal and allergies first, then dated slot lines. */
+function mealPlanLines(order) {
+  if (!order.mealPlan || !order.schedule?.days?.length) throw handoffFailure("The saved meal-plan schedule could not be formatted.");
+  return [
+    mealPlanHeading(order.mealPlan),
+    `Goal: ${GOAL_LABELS.get(order.mealPlan.goal) || "Not given"}`,
+    "",
+    ...allergyLines(order.allergies),
+    "",
     "Schedule",
     ...order.schedule.days.flatMap((day) => {
       const slots = Object.entries(day.slots).flatMap(([slot, item]) => item ? [
@@ -84,6 +141,14 @@ function mealPlanLines(order) {
       return [formatScheduleDate(day.date), ...(slots.length ? slots : ["No meals selected"])];
     }),
   ];
+}
+
+/** Returns " (₦X × N days)" for a meal plan, whose delivery is charged per day; empty for a basket. */
+function deliveryBreakdown(order) {
+  const days = order.orderType === "meal_plan" ? order.mealPlan?.durationDays : null;
+  // The breakdown is informational: if the fee doesn't divide evenly, show only the total.
+  if (!Number.isInteger(days) || days < 1 || !Number.isSafeInteger(order.deliveryFeeKobo) || order.deliveryFeeKobo % days !== 0) return "";
+  return ` (${formatKobo(order.deliveryFeeKobo / days)} × ${days} ${days === 1 ? "day" : "days"})`;
 }
 
 /** Builds the customer-facing WhatsApp message from an authoritative order response. */
@@ -105,7 +170,7 @@ export function buildWhatsappMessage(order) {
       `Area: ${order.delivery.zone.name}`,
       "",
       `Subtotal: ${formatKobo(order.subtotalKobo)}`,
-      `Delivery fee: ${formatKobo(order.deliveryFeeKobo)}`,
+      `Delivery fee: ${formatKobo(order.deliveryFeeKobo)}${deliveryBreakdown(order)}`,
       `Total: ${formatKobo(order.totalKobo)}`,
       "Payment status: Unpaid",
     ].join("\n");
