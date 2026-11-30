@@ -31,13 +31,13 @@ export function PaymentPage() {
   const invalidReference = !isValidPaystackReference(reference);
 
   return (
-    <Container className="py-12 sm:py-16 lg:py-20">
+    <Container className="pb-section">
       <PageHeader eyebrow="Payment status" title="Let's check your payment." description="We're confirming your payment securely with Paystack. This may take a few moments." />
       <Card className="mt-8 grid min-h-[24rem] place-items-center p-6 text-center sm:p-10" aria-live="polite">
         <div className="max-w-2xl">
-          <div className={`mx-auto grid size-16 place-items-center rounded-full bg-brand-100 text-brand-700 ${state === "confirming" ? "animate-spin" : ""}`}><Icon className="size-7" aria-hidden="true" /></div>
+          <div className={`mx-auto grid size-16 place-items-center bg-brand-100 text-brand-700 ${state === "confirming" ? "animate-spin" : ""}`}><Icon className="size-7" aria-hidden="true" /></div>
           <div className="mt-5"><Badge tone={presentation.tone}>{presentation.badge}</Badge></div>
-          <h2 className="mt-4 font-display text-4xl text-brand-950">{invalidReference ? "This payment link isn't valid" : paymentQuery.isError ? "We couldn't check this payment" : presentation.title}</h2>
+          <h2 className="mt-6 font-display text-display-sm text-brand-950">{invalidReference ? "This payment link isn't valid" : paymentQuery.isError ? "We couldn't check this payment" : presentation.title}</h2>
           <p className="mt-4 text-base leading-7 text-muted">{invalidReference ? "This payment link is incomplete or no longer valid. Please return to the menu or use the link from your latest payment." : paymentQuery.isError ? paymentQuery.error.message : presentation.message}</p>
 
           {payment ? (
