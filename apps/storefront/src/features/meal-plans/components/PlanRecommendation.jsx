@@ -29,14 +29,14 @@ export function PlanRecommendation({ result, answers, onChangeAnswers, headingRe
   if (dietitian) title = "We can't make a plan safe for your allergies";
   else if (!plan) title = "No plan is available to order right now";
   return (
-    <section className="rounded-card border border-line bg-surface p-5 sm:p-8" aria-labelledby="meal-plan-recommendation-title">
+    <section className="rounded-card border border-line bg-surface p-6 sm:p-12" aria-labelledby="meal-plan-recommendation-title">
       <p className="eyebrow text-brand-700">Your result</p>
-      <h2 id="meal-plan-recommendation-title" ref={headingRef} tabIndex="-1" className="mt-2 font-display text-3xl text-brand-950 outline-none">{title}</h2>
-      <p className="mt-2 text-sm leading-6 text-muted">{answersSummary(answers)}</p>
+      <h2 id="meal-plan-recommendation-title" ref={headingRef} tabIndex="-1" className="mt-5 font-display text-display-sm text-brand-950 outline-none">{title}</h2>
+      <p className="mt-4 text-sm leading-7 text-muted">{answersSummary(answers)}</p>
       {plan ? (
-        <div className="mt-5 rounded-card border border-brand-700 bg-brand-100 p-5">
+        <div className="mt-8 rounded-card border border-brand-700 bg-brand-100 p-6 sm:p-8">
           <p className="eyebrow text-brand-700">Recommended plan</p>
-          <h3 className="mt-2 font-display text-2xl text-brand-950">{plan.name}</h3>
+          <h3 className="mt-3 font-display text-[1.75rem] leading-tight text-brand-950">{plan.name}</h3>
           <p className="mt-2 text-sm font-semibold text-brand-950">{result.reason}</p>
           <p className="mt-2 text-sm text-brand-950">{plan.shapeLabel}</p>
           <p className="mt-1 flex flex-wrap items-baseline gap-2 text-sm text-brand-950">{swaps > 0 ? "Your price after swaps is shown on the plan page." : <>Price: {priceEntry ? <PlanListPrice entry={priceEntry} onRetry={onRetryPrice} planName={plan.name} /> : null}</>}</p>
@@ -47,7 +47,7 @@ export function PlanRecommendation({ result, answers, onChangeAnswers, headingRe
       {!plan && !dietitian ? <p className="mt-5 text-sm leading-6 text-muted">Our plans are being restocked. You can still look at every plan below, or order individual meals from the menu.</p> : null}
       <div className="mt-5 flex flex-wrap gap-3">
         <Button variant="secondary" onClick={onChangeAnswers}>Change answers</Button>
-        <a href="#all-plans" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-700 underline underline-offset-4">See all plans</a>
+        <a href="#all-plans" className="label-caps inline-flex min-h-11 items-center px-2 text-micro font-medium text-brand-700 underline underline-offset-[6px] transition-colors hover:text-brand-950">See all plans</a>
       </div>
     </section>
   );

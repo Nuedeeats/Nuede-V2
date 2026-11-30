@@ -180,15 +180,15 @@ export function MealPlanDetailPage() {
   const updatingPrice = quoteEntry.status === QUOTE_STATUS.ok && !quotes.isCurrent;
 
   return (
-    <Container className="py-10 sm:py-14 lg:py-18">
-      <Link to={storefrontPaths.mealPlans} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4" aria-hidden="true" />All meal plans</Link>
-      <div className="mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <Container className="pb-section pt-[clamp(2rem,5vw,4rem)]">
+      <Link to={storefrontPaths.mealPlans} className="label-caps inline-flex min-h-11 items-center gap-2 text-micro font-medium text-brand-700 transition-colors hover:text-brand-950"><ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />All meal plans</Link>
+      <div className="mt-8 grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_24rem] xl:gap-16">
         <div className="min-w-0 space-y-8">
           <header>
             <p className="eyebrow text-brand-700">Meal plan</p>
-            <h1 className="mt-3 font-display text-4xl leading-[1.05] text-brand-950 sm:text-5xl">{plan.name}</h1>
-            {plan.tagline ? <p className="mt-3 text-lg leading-7 text-muted">{plan.tagline}</p> : null}
-            <div className="mt-4 flex flex-wrap gap-2">
+            <h1 className="mt-6 font-display text-display-lg tracking-display text-brand-950">{plan.name}</h1>
+            {plan.tagline ? <p className="mt-6 text-lg font-light leading-8 text-muted">{plan.tagline}</p> : null}
+            <div className="mt-6 flex flex-wrap gap-2">
               {plan.availability === "sold_out" ? <Badge tone="warning">Sold out</Badge> : null}
               {plan.availability === "unavailable" ? <Badge tone="neutral">Currently unavailable</Badge> : null}
               <Badge>{plan.shapeLabel}</Badge>
@@ -223,7 +223,7 @@ export function MealPlanDetailPage() {
           </section>
           <p className="max-w-3xl text-xs leading-6 text-muted">{nutritionDisclaimer}</p>
         </div>
-        <div className="lg:sticky lg:top-24">
+        <div className="lg:sticky lg:top-28">
           <MealPlanOrderPanel
             key={`${plan.id}-${ready ? "saved" : "initial"}`}
             plan={plan}

@@ -15,7 +15,7 @@ export function DietitianConsultation({ allPlansConflict = false, className = ""
   return (
     <section className={`rounded-card border border-brand-700/20 bg-brand-100 p-5 ${className}`} aria-labelledby={titleId}>
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-950 text-brand-pale-yellow" aria-hidden="true">
+        <span className="grid size-10 shrink-0 place-items-center bg-brand-950 text-brand-pale-yellow" aria-hidden="true">
           <PhoneCall className="size-5" />
         </span>
         <div>
@@ -30,7 +30,7 @@ export function DietitianConsultation({ allPlansConflict = false, className = ""
         </div>
       </div>
       <a
-        className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-brand-950 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-900"
+        className="label-caps mt-6 inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-control bg-brand-950 px-4 text-micro font-medium text-white transition-colors hover:bg-brand-700"
         href={DIETITIAN_TEL_HREF}
         aria-label={`Call our dietitian at ${DIETITIAN_PHONE}`}
       >

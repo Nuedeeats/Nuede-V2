@@ -28,16 +28,16 @@ export function PlanCard({ plan, priceEntry, onRetryPrice, resolution = null, re
   return (
     <Card className="flex h-full flex-col overflow-hidden" aria-labelledby={headingId}>
       <ProductImage src={plan.imageUrl} alt={plan.name} className="rounded-none" />
-      <div className="flex flex-1 flex-col p-5 sm:p-6">
+      <div className="flex flex-1 flex-col p-6 sm:p-8">
         <div className="flex flex-wrap gap-2">
           {recommended ? <Badge tone="success">Recommended for you</Badge> : null}
           {plan.availability === "sold_out" ? <Badge tone="warning">Sold out</Badge> : null}
           {plan.availability === "unavailable" ? <Badge tone="neutral">Currently unavailable</Badge> : null}
         </div>
-        <Heading id={headingId} className="mt-3 font-display text-2xl text-brand-950">{plan.name}</Heading>
-        {plan.goalLabels.length ? <p className="mt-2 flex items-start gap-2 text-sm font-semibold text-brand-700"><Target className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span><span className="sr-only">Goal: </span>{plan.goalLabels.join(" · ")}</span></p> : null}
+        <Heading id={headingId} className="mt-5 font-display text-[1.75rem] leading-tight text-brand-950">{plan.name}</Heading>
+        {plan.goalLabels.length ? <p className="mt-2 flex items-start gap-2 text-sm font-medium text-brand-700"><Target className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span><span className="sr-only">Goal: </span>{plan.goalLabels.join(" · ")}</span></p> : null}
         {plan.tagline ? <p className="mt-2 text-sm leading-6 text-muted">{plan.tagline}</p> : null}
-        <dl className="mt-4 grid gap-2 text-sm">
+        <dl className="mt-6 grid gap-2.5 border-t border-line pt-5 text-sm">
           <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">Price</dt><dd><PlanListPrice entry={priceEntry} onRetry={onRetryPrice} planName={plan.name} /></dd></div>
           <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">Plan</dt><dd className="text-right font-semibold text-brand-950">{plan.shapeLabel}</dd></div>
           <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">Average per day</dt><dd className="text-right font-semibold text-brand-950">{caloriesAndProtein(plan.nutrition.averageDaily)}</dd></div>
@@ -50,7 +50,7 @@ export function PlanCard({ plan, priceEntry, onRetryPrice, resolution = null, re
           </div>
         ) : null}
         {blocked ? <p className="mt-4 flex gap-2 rounded-control bg-red-50 p-3 text-sm font-semibold leading-6 text-danger"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />We can't make every meal in this plan safe for your allergies. Open the plan for details.</p> : null}
-        <div className="mt-auto pt-5">
+        <div className="mt-auto pt-8">
           <Button to={mealPlanPath(plan.slug)} variant={recommended ? "primary" : "secondary"} className="w-full">View plan<span className="sr-only"> {plan.name}</span><ArrowRight className="size-4" aria-hidden="true" /></Button>
         </div>
       </div>

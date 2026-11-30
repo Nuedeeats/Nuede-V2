@@ -19,7 +19,7 @@ export function AllergenChips({ allergens = [], highlight = [], unconfirmed = fa
           const [text] = allergenLabelList([key]);
           const isDeclared = declared.has(key);
           return (
-            <li key={key} className={`inline-flex min-h-6 items-center rounded-full px-2.5 text-xs font-semibold ${isDeclared ? "bg-red-50 text-danger ring-1 ring-red-200" : "bg-line/60 text-brand-950"}`}>
+            <li key={key} className={`inline-flex min-h-6 items-center px-2.5 text-xs font-semibold ${isDeclared ? "bg-red-50 text-danger ring-1 ring-red-200" : "bg-line/60 text-brand-950"}`}>
               {text}{isDeclared ? <span> · your allergy</span> : null}
             </li>
           );

@@ -79,7 +79,7 @@ export function MealPlansPage() {
   }
 
   return (
-    <Container className="py-10 sm:py-14 lg:py-18">
+    <Container className="pb-section">
       <PageHeader eyebrow="Meal plans" title="Meal plans built around your goals." description="Answer two quick questions about your goal and any allergies, and we'll recommend the plan that suits you. You can still choose any plan." />
       {isPending && !plans.length ? <LoadingState className="mt-8" title="Loading meal plans" message="Checking our current plans and meals." /> : null}
       {!isPending && isError && !plans.length ? <ErrorState className="mt-8" title="We couldn't load our meal plans" message="Please check your connection and try again." action={<Button onClick={() => refetch()}>Try again</Button>} /> : null}
@@ -92,10 +92,10 @@ export function MealPlansPage() {
               : <PlanQuiz key={ready ? "saved-answers" : "initial-answers"} initialAnswers={answers} answered={ready && Boolean(selection.goal)} onComplete={completeQuiz} onSkip={skipQuiz} />}
           </div>
           <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
-          {showAllPlans ? <section id="all-plans" className="mt-12 scroll-mt-24" aria-labelledby="all-plans-title">
-            <h2 id="all-plans-title" ref={allPlansHeadingRef} tabIndex="-1" className="scroll-mt-24 font-display text-3xl text-brand-950 outline-none sm:text-4xl">All meal plans</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{plansListIntro}</p>
-            <ul className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3" aria-label="Nuede meal plans">
+          {showAllPlans ? <section id="all-plans" className="mt-section-sm scroll-mt-24 border-t border-line pt-section-sm" aria-labelledby="all-plans-title">
+            <h2 id="all-plans-title" ref={allPlansHeadingRef} tabIndex="-1" className="scroll-mt-24 font-display text-display-md text-brand-950 outline-none">All meal plans</h2>
+            <p className="mt-6 max-w-2xl text-[0.9375rem] leading-editorial text-muted">{plansListIntro}</p>
+            <ul className="mt-12 grid gap-x-10 gap-y-14 md:grid-cols-2 lg:grid-cols-3 xl:gap-x-12" aria-label="Nuede meal plans">
               {plans.map((plan) => (
                 <li key={plan.id}>
                   <PlanCard plan={plan} priceEntry={prices.entry(plan.id)} onRetryPrice={() => prices.refetch()} resolution={showResult ? resolutions?.get(plan.id) ?? null : null} recommended={showResult && result.recommended?.id === plan.id} />
@@ -103,7 +103,7 @@ export function MealPlansPage() {
               ))}
             </ul>
           </section> : null}
-          <p className="mt-10 max-w-3xl text-xs leading-6 text-muted">{nutritionDisclaimer}</p>
+          <p className="mx-auto mt-16 max-w-3xl border-t border-line pt-8 text-center text-xs leading-6 text-muted">{nutritionDisclaimer}</p>
         </>
       ) : null}
     </Container>

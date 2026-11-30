@@ -33,7 +33,7 @@ export function PlanSchedule({ plan, startDate = null, headingLevel = 3, idPrefi
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-brand-950">{meal.name}</span>
-                          {meal.swap ? <span className="inline-flex min-h-6 items-center gap-1 rounded-full bg-brand-100 px-2.5 text-xs font-semibold text-brand-950 ring-1 ring-brand-700/30"><ArrowLeftRight className="size-3" aria-hidden="true" />Swapped</span> : null}
+                          {meal.swap ? <span className="inline-flex min-h-6 items-center gap-1 bg-brand-100 px-2.5 text-xs font-semibold text-brand-950 ring-1 ring-brand-700/30"><ArrowLeftRight className="size-3" aria-hidden="true" />Swapped</span> : null}
                         </span>
                         {meal.variantName ? <span className="block text-xs text-muted">{meal.variantName}</span> : null}
                         {meal.swap ? <span className="block text-xs text-brand-950">{swapLine(meal.swap)}</span> : null}

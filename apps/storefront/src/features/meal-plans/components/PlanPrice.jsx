@@ -6,7 +6,7 @@ import { priceCardModel, QUOTE_STATUS } from "../utils/mealPlanQuoteModel.js";
 
 /** Renders a neutral placeholder bar while a server quote loads. */
 function PriceSkeleton({ className = "h-5 w-28" }) {
-  return <span className={`inline-block animate-pulse rounded bg-line motion-reduce:animate-none ${className}`} aria-hidden="true" />;
+  return <span className={`inline-block animate-pulse bg-line motion-reduce:animate-none ${className}`} aria-hidden="true" />;
 }
 
 /** Renders "Price unavailable" with a retry button. Never an old fixed price. */
