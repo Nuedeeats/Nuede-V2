@@ -71,7 +71,7 @@ export function MenuPage() {
   };
 
   return (
-    <Container className="py-10 sm:py-14 lg:py-18">
+    <Container className="pb-section">
       <PageHeader eyebrow="Our menu" title="Prepared meals, made for real life." description="Explore our meals, see what's available, and compare prices and nutrition." />
 
       {isLoading ? <MenuSkeleton /> : null}
@@ -95,7 +95,7 @@ export function MenuPage() {
           {!products.length ? (
             <EmptyState className="mt-8" title="The menu is being prepared" message="There are no meals to show right now. Please check back soon." />
           ) : visibleProducts.length ? (
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:mt-10 lg:grid-cols-3">
+            <div className="mt-14 grid gap-x-10 gap-y-20 sm:grid-cols-2 lg:grid-cols-3 xl:gap-x-12 xl:gap-y-24">
               {visibleProducts.map((product, index) => <MenuProductCard key={product.id} product={product} onOpenDetails={setDetailSelection} eager={index < 3} />)}
             </div>
           ) : (
