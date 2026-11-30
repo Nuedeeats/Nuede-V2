@@ -12,7 +12,7 @@ export function PaystackCheckoutReady({ payment, priceChanged = false }) {
       <PageHeader eyebrow="Secure payment" title={priceChanged ? "Your total has changed." : "Your order is ready for payment."} description={priceChanged ? "Please review the updated total before continuing to Paystack." : "Continue to Paystack to pay securely. Your card details are entered there."} />
       <Card as="section" className="mt-8 p-5 sm:p-8" aria-labelledby="paystack-ready-reference">
         <p className="text-sm font-semibold text-success">Order created</p>
-        <h2 id="paystack-ready-reference" className="mt-1 font-display text-3xl text-brand-950">{payment.orderReference}</h2>
+        <h2 id="paystack-ready-reference" className="mt-2 font-display text-display-sm text-brand-950">{payment.orderReference}</h2>
         <dl className="mt-6 grid gap-4 rounded-control bg-canvas p-5 sm:grid-cols-2">
           <div><dt className="label-caps text-micro text-muted">Final total</dt><dd className="mt-1 font-display text-2xl text-brand-950">{formatKobo(payment.amountKobo)}</dd></div>
           <div><dt className="label-caps text-micro text-muted">Payment status</dt><dd className="mt-1 font-semibold capitalize text-brand-950">Pending</dd></div>

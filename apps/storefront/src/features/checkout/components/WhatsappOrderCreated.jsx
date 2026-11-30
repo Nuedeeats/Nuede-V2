@@ -13,10 +13,10 @@ export function WhatsappOrderCreated({ order }) {
       <PageHeader eyebrow="Order created" title="Your order is ready on WhatsApp." description="Continue on WhatsApp to confirm the next steps and payment. This order is not yet paid." />
       <Card as="section" className="mt-8 overflow-hidden p-5 sm:p-8" aria-labelledby="whatsapp-order-reference">
         <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700"><CheckCircle2 className="size-6" aria-hidden="true" /></span>
+          <span className="grid size-11 shrink-0 place-items-center bg-emerald-50 text-emerald-700"><CheckCircle2 className="size-6" aria-hidden="true" /></span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-success">Order number</p>
-            <h2 id="whatsapp-order-reference" className="mt-1 break-words font-display text-3xl text-brand-950 sm:text-4xl">{order.orderReference}</h2>
+            <h2 id="whatsapp-order-reference" className="mt-2 break-words font-display text-display-sm text-brand-950">{order.orderReference}</h2>
           </div>
         </div>
         <dl className="mt-7 grid gap-4 rounded-control bg-canvas p-5 sm:grid-cols-3">
