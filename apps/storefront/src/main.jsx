@@ -18,6 +18,7 @@ if (prerenderData) {
   queryClient.setQueryData(menuQueryKeys.products, prerenderData.products || []);
   queryClient.setQueryData(menuQueryKeys.redirects, prerenderData.redirects || []);
   queryClient.setQueryData(mealPlanQueryKeys.all, prerenderData.mealPlans || []);
+  queryClient.setQueryData(menuQueryKeys.bestSellers, prerenderData.bestSellers || []);
   globalThis.__NUEDE_PRERENDER_HYDRATION__ = true;
 }
 const application = (

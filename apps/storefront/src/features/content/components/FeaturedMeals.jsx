@@ -9,13 +9,17 @@ import { ProductDetailDialog } from "../../product-detail/components/ProductDeta
 import { buildProductConfiguration } from "../../product-detail/utils/customizationModel.js";
 import { ScrollCarousel } from "./ScrollCarousel.jsx";
 
-/** Renders a bounded selection of featured menu products for the home page. */
-export function FeaturedMeals({ query }) {
+/**
+ * Renders the home page meal carousel: the chosen `products` (best sellers, or
+ * the first menu meals) from the live menu `query`, which owns loading/errors.
+ */
+export function FeaturedMeals({ query, products: shown, loading = query.isPending, label = "featured meals" }) {
   const [selection, setSelection] = useState(null);
   const { addItem } = useCart();
   const { notify } = useToast();
-  const products = query.data || [];
-  const selected = selection ? products.find((product) => product.id === selection.id) || { ...selection, status: "hidden", menuStatus: "unavailable", isOrderable: false } : null;
+  const menuProducts = query.data || [];
+  const products = shown || menuProducts.slice(0, 8);
+  const selected = selection ? menuProducts.find((product) => product.id === selection.id) || { ...selection, status: "hidden", menuStatus: "unavailable", isOrderable: false } : null;
   const configured = (configuration) => {
     const result = addItem(configuration);
     if (!result.changed) { notify("This quantity could not be added. Please review your basket.", "error"); return; }
@@ -27,10 +31,10 @@ export function FeaturedMeals({ query }) {
     if (!result.valid) { notify(result.issues[0].message, "error"); return; }
     configured(result.configuration);
   };
-  if (query.isPending) return <MenuSkeleton />;
   if (query.isError) return <ErrorState title="Featured meals are unavailable" message="Please check your connection and try again." action={<Button onClick={() => query.refetch()}>Try again</Button>} />;
+  if (loading) return <MenuSkeleton />;
   if (!products.length) return <EmptyState title="The menu is being prepared" message="There are no featured meals to show right now. Please check back soon." />;
-  return <><ScrollCarousel label="featured meals">{products.slice(0, 8).map((product) => <div key={product.id} className="w-[88%] shrink-0 snap-start sm:w-[47%] lg:w-[32%]"><MenuProductCard product={product} onOpenDetails={setSelection} /><Button className="mt-3 w-full" variant="secondary" disabled={!product.isOrderable} onClick={() => quickAdd(product)} aria-label={`${product.isGrouped || product.addons.length ? "Choose options for" : "Quick add"} ${product.name}`}>{product.isGrouped || product.addons.length ? "Choose options" : "Quick add to basket"}</Button></div>)}</ScrollCarousel>
+  return <><ScrollCarousel label={label}>{products.slice(0, 8).map((product) => <div key={product.id} className="w-[88%] shrink-0 snap-start sm:w-[47%] lg:w-[32%]"><MenuProductCard product={product} onOpenDetails={setSelection} /><Button className="mt-3 w-full" variant="secondary" disabled={!product.isOrderable} onClick={() => quickAdd(product)} aria-label={`${product.isGrouped || product.addons.length ? "Choose options for" : "Quick add"} ${product.name}`}>{product.isGrouped || product.addons.length ? "Choose options" : "Quick add to basket"}</Button></div>)}</ScrollCarousel>
     {selected ? <ProductDetailDialog key={selected.id} product={selected} open onClose={() => setSelection(null)} onConfigured={configured} /> : null}
   </>;
 }

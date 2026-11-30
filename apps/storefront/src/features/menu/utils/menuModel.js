@@ -180,6 +180,7 @@ export function normalizeMenuProduct(product, imageUrlForPath = () => "") {
     isHighProtein: nutrition.proteinG !== null && nutrition.proteinG >= HIGH_PROTEIN_MINIMUM_GRAMS,
     imagePath,
     imageUrl: imagePath ? imageUrlForPath(imagePath) : "",
+    isFeatured: product.is_featured === true,
     sortOrder: product.sort_order,
     updatedAt: product.updated_at || null,
     allergens: normalizedAllergens(product),

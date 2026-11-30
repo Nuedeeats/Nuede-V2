@@ -1,3 +1,4 @@
+import { BEST_SELLER_LIMIT, normalizeBestSellerRanking } from "@nuede/domain/best-sellers";
 import { supabase, supabaseConfigurationError } from "../../../lib/supabaseClient.js";
 import { normalizeMenuProduct } from "../utils/menuModel.js";
 
@@ -7,7 +8,7 @@ const publicProductStatuses = ["available", "sold_out", "price_pending", "unavai
 const menuProductFields = [
   "id", "category_id", "product_type", "name", "slug", "description", "price_kobo",
   "calories", "protein_g", "carbohydrates_g", "fat_g", "image_path", "status",
-  "requires_variant_selection", "default_variant_id", "sort_order", "updated_at", "allergens", "allergens_confirmed", "meal_slots",
+  "requires_variant_selection", "default_variant_id", "is_featured", "sort_order", "updated_at", "allergens", "allergens_confirmed", "meal_slots",
   "category:categories!inner(id,name,slug,is_enabled,sort_order)",
   "product_variants!product_variants_product_fk(id,product_id,name,description,price_kobo,calories,protein_g,carbohydrates_g,fat_g,image_path,status,sort_order,updated_at,allergens,allergens_confirmed)",
   "product_addon_assignments(addon_id,sort_order,addon:product_addons!product_addon_assignments_addon_fk(id,name,price_kobo,calories,protein_g,carbohydrates_g,fat_g,is_available,updated_at))",
@@ -61,4 +62,14 @@ export async function getProductSlugRedirects() {
   const { data, error } = await requireSupabase().from("product_slug_redirects").select("slug,product_id");
   throwIfError(error);
   return data || [];
+}
+
+/**
+ * Loads the public best-seller ranking: menu-visible meal ids ranked by recent
+ * sales. The database never returns quantities or revenue to guests.
+ */
+export async function getBestSellerRanking() {
+  const { data, error } = await requireSupabase().rpc("get_storefront_best_sellers", { p_limit: BEST_SELLER_LIMIT });
+  if (error) throw new Error("Best sellers could not be loaded.", { cause: error });
+  return normalizeBestSellerRanking(data);
 }

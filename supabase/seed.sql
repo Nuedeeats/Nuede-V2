@@ -45,7 +45,7 @@ values
     'products/20000000-0000-4000-8000-000000000001/seed.jpg',
     'available',
     false,
-    true,
+    false,
     10
   ),
   (
@@ -171,7 +171,7 @@ values
     'products/20000000-0000-4000-8000-000000000008/seed.jpg',
     'hidden',
     true,
-    true,
+    false,
     10
   );
 

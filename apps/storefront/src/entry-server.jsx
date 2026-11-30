@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import App from "./App.jsx";
 import { StorefrontErrorBoundary } from "./pages/StorefrontErrorPage.jsx";
 import { createStorefrontQueryClient } from "./lib/queryClient.js";
-import { getCategories, getMenuProducts, getProductSlugRedirects } from "./features/menu/api/menuApi.js";
+import { getBestSellerRanking, getCategories, getMenuProducts, getProductSlugRedirects } from "./features/menu/api/menuApi.js";
 import { menuQueryKeys } from "./features/menu/hooks/useMenu.js";
 import { getPublicMealPlans } from "./features/meal-plans/api/mealPlansApi.js";
 import { mealPlanQueryKeys } from "./features/meal-plans/hooks/useMealPlans.js";
@@ -24,8 +24,14 @@ export async function loadPrerenderCatalog({ strictRedirects = false, strictMeal
     console.warn("SEO build: meal plans unavailable; prerendering without plan pages.");
     return [];
   });
-  const [categories, products, redirects, mealPlans] = await Promise.all([getCategories(), getMenuProducts(), redirectsQuery, mealPlansQuery]);
-  return { categories, products, redirects, mealPlans };
+  // Best sellers are never fatal: without them the home page falls back to the
+  // first menu meals, and the browser loads the live ranking after hydration.
+  const bestSellersQuery = getBestSellerRanking().catch(() => {
+    console.warn("SEO build: best sellers unavailable; prerendering the home page without them.");
+    return [];
+  });
+  const [categories, products, redirects, mealPlans, bestSellers] = await Promise.all([getCategories(), getMenuProducts(), redirectsQuery, mealPlansQuery, bestSellersQuery]);
+  return { categories, products, redirects, mealPlans, bestSellers };
 }
 
 export function seoForPath(pathname, products, mealPlans = []) {
@@ -46,5 +52,6 @@ export function render(pathname, catalog) {
   queryClient.setQueryData(menuQueryKeys.products, catalog.products);
   queryClient.setQueryData(menuQueryKeys.redirects, catalog.redirects);
   queryClient.setQueryData(mealPlanQueryKeys.all, catalog.mealPlans || []);
+  queryClient.setQueryData(menuQueryKeys.bestSellers, catalog.bestSellers || []);
   return renderToString(<StrictMode><StorefrontErrorBoundary><App location={pathname} queryClient={queryClient} /></StorefrontErrorBoundary></StrictMode>);
 }

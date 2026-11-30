@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  clearBestSellerPicks,
   createAddon,
   createCategory,
   createStandardProduct,
   deleteAddon,
   deleteProduct,
   deleteVariant,
+  getBestSellerRanking,
   listAddons,
   listCategories,
   listMealCosts,
@@ -16,6 +18,7 @@ import {
   saveMealCost,
   saveVariant,
   setCategoryEnabled,
+  setProductBestSeller,
   updateAddon,
   updateCategory,
   updateProductStatus,
@@ -30,6 +33,9 @@ export const catalogQueryKeys = Object.freeze({
   // Admin-only cost prices (Meal Plan v2). Kept apart from products so no
   // shared product cache ever holds cost data.
   mealCosts: ["admin-catalog", "meal-costs"],
+  // Nested under products: the ranking hides meals customers cannot see, so
+  // every product change (which invalidates the products prefix) refreshes it.
+  bestSellerRanking: ["admin-catalog", "products", "best-seller-ranking"],
 });
 
 /** Provides the ordered category query used by catalog editors. */
@@ -81,6 +87,14 @@ export function useUpdateProduct() { return useCatalogMutation(updateStandardPro
 export function useSaveGroupedProduct() { return useCatalogMutation(saveGroupedProduct); }
 /** Creates the product availability mutation. */
 export function useUpdateProductStatus() { return useCatalogMutation(updateProductStatus); }
+/** Provides the automatic best-seller ranking (recent sales) for the Menu page preview. */
+export function useBestSellerRanking() {
+  return useQuery({ queryKey: catalogQueryKeys.bestSellerRanking, queryFn: getBestSellerRanking, retry: false });
+}
+/** Creates the mutation that picks or unpicks one meal as a best seller. */
+export function useSetProductBestSeller() { return useCatalogMutation(setProductBestSeller); }
+/** Creates the mutation that clears every pick (back to automatic best sellers). */
+export function useClearBestSellerPicks() { return useCatalogMutation(clearBestSellerPicks); }
 /** Creates the audited product-deletion mutation. */
 export function useDeleteProduct() { return useCatalogMutation(deleteProduct, [catalogQueryKeys.products, catalogQueryKeys.mealCosts]); }
 /** Creates the grouped-variant upsert mutation. */

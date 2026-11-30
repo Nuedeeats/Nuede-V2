@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./currency": "./src/currency.js",
+    "./best-sellers": "./src/bestSellers.js",
     "./cart": "./src/cart.js",
     "./catalog": "./src/catalog.js",
     "./meal-plans": "./src/mealPlans.js",

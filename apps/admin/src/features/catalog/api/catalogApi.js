@@ -1,4 +1,5 @@
 import { supabase, supabaseConfigurationError } from "../../../lib/supabaseClient.js";
+import { BEST_SELLER_LIMIT, normalizeBestSellerRanking } from "@nuede/domain/best-sellers";
 import { uniqueSlugCandidate } from "@nuede/validation/catalog";
 import { slugify } from "../utils/catalogUtils.js";
 import { MEAL_COST_SELECT, mealCostInsertRecord, mealCostUpdateRecord } from "../utils/mealCostUtils.js";
@@ -7,7 +8,7 @@ import { removeCatalogImage, uploadCatalogImage } from "./imageApi.js";
 const productFields = [
   "id", "category_id", "product_type", "name", "slug", "description", "price_kobo",
   "calories", "protein_g", "carbohydrates_g", "fat_g", "image_path", "status",
-  "requires_variant_selection", "default_variant_id", "sort_order", "updated_at", "allergens", "allergens_confirmed", "meal_slots",
+  "requires_variant_selection", "default_variant_id", "is_featured", "sort_order", "updated_at", "allergens", "allergens_confirmed", "meal_slots",
   "category:categories!products_category_fk(id,name,is_enabled)",
   "product_variants!product_variants_product_fk(id,product_id,name,description,price_kobo,calories,protein_g,carbohydrates_g,fat_g,image_path,status,sort_order,updated_at,allergens,allergens_confirmed)",
   "product_addon_assignments(addon_id,sort_order)",
@@ -219,6 +220,26 @@ export async function updateProductStatus({ id, status }) {
   const { error } = await requireSupabase().from("products").update({ status }).eq("id", id).select("id").single();
   throwIfError(error);
   return readProduct(id);
+}
+
+/** Picks or unpicks a meal as a storefront best seller (products.is_featured). */
+export async function setProductBestSeller({ id, isFeatured }) {
+  const { error } = await requireSupabase().from("products").update({ is_featured: isFeatured === true }).eq("id", id).select("id").single();
+  throwIfError(error);
+  return readProduct(id);
+}
+
+/** Clears every best-seller pick, returning the storefront to automatic mode. */
+export async function clearBestSellerPicks() {
+  const { error } = await requireSupabase().from("products").update({ is_featured: false }).eq("is_featured", true);
+  throwIfError(error);
+}
+
+/** Loads the automatic best-seller ranking customers see when nothing is picked. */
+export async function getBestSellerRanking() {
+  const { data, error } = await requireSupabase().rpc("get_storefront_best_sellers", { p_limit: BEST_SELLER_LIMIT });
+  throwIfError(error);
+  return normalizeBestSellerRanking(data);
 }
 
 /** Deletes an eligible product and then removes its no-longer-referenced image. */

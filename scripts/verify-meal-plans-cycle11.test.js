@@ -507,9 +507,14 @@ test("the analytics page shows the discounts figure next to the meal-plan sales"
   assert.match(tables, /Orders with swaps/);
 });
 
-test("the Cycle 11 migration is the newest and rebuilds the newest definitions", async () => {
+test("the Cycle 11 migration still holds the newest analytics and order-list definitions", async () => {
   const files = (await readdir(path.join(repositoryRoot, "supabase/migrations"))).filter((name) => name.endsWith(".sql")).sort();
-  assert.equal(files.at(-1), "20261130000300_meal_plan_v2_admin_visibility.sql");
+  const cycle11Index = files.indexOf("20261130000300_meal_plan_v2_admin_visibility.sql");
+  assert.ok(cycle11Index >= 0, "the Cycle 11 migration exists");
+  // Later migrations may add features, but must not redefine what Cycle 11 rebuilt.
+  for (const later of files.slice(cycle11Index + 1)) {
+    assert.doesNotMatch(await read(`supabase/migrations/${later}`), /function public\.(get_admin_sales_analytics|list_admin_orders)\b|view private\.meal_plan_sales\b/, `${later} must not redefine Cycle 11 definitions`);
+  }
   const migration = await read("supabase/migrations/20261130000300_meal_plan_v2_admin_visibility.sql");
   const previous = await read("supabase/migrations/20261103000200_meal_plan_sales_analytics.sql");
   // The RPC is the previous definition with only the meal_plan_sales block extended.
