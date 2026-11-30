@@ -48,18 +48,17 @@ test("both applications share the exact official brand palette", async () => {
   }
 });
 
-test("Poppins is self-hosted at every existing site weight", async () => {
+test("Fraunces is self-hosted across every site weight", async () => {
   const theme = await readFile(themeUrl, "utf8");
-  assert.match(theme, /--font-sans: "Poppins",/);
-  assert.match(theme, /--font-display: "Poppins",/);
+  assert.match(theme, /--font-sans: "Fraunces",/);
+  assert.match(theme, /--font-display: "Fraunces",/);
   assert.doesNotMatch(theme, /(?:url|@import)\s*\(?["']?https?:/);
-  for (const [weight, name] of [[400, "Regular"], [500, "Medium"], [600, "SemiBold"], [700, "Bold"]]) {
-    assert.ok(theme.includes(`font-weight: ${weight};`));
-    assert.ok(theme.includes(`url("./fonts/Poppins-${name}.ttf")`));
-    const font = await readFile(new URL(`./fonts/Poppins-${name}.ttf`, themeUrl));
-    assert.equal(font.readUInt32BE(0), 0x00010000, "valid TrueType font header");
-    assert.ok(font.length > 100000);
-  }
+  assert.ok(theme.includes("font-weight: 100 900;"));
+  assert.ok(theme.includes('url("./fonts/Fraunces-Variable.ttf")'));
+  const font = await readFile(new URL("./fonts/Fraunces-Variable.ttf", themeUrl));
+  assert.equal(font.readUInt32BE(0), 0x00010000, "valid TrueType font header");
+  assert.ok(font.length > 100000);
   const license = await readFile(new URL("./fonts/OFL.txt", themeUrl), "utf8");
   assert.match(license, /SIL OPEN FONT LICENSE Version 1.1/);
+  assert.match(license, /Fraunces Project Authors/);
 });

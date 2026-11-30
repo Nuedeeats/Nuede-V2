@@ -5,7 +5,7 @@
 The storefront follows the editorial redesign recorded in `REDESIGN_PLAN.md`, and the admin console now shares the same language. Colors are unchanged; only shape, type and motion moved. Shared tokens, the `eyebrow` / `label-caps` / `press` utilities and the dialog, toast and disclosure motion live in `packages/config/src/editorial.css`, imported by both apps after `brand.css`. Storefront-only rhythm (gutters, section spacing, photo zoom, hero entrance) stays in `apps/storefront/src/styles.css`; the admin keeps its denser operational spacing.
 
 - Square geometry: `--radius-control`, `--radius-card`, `--radius-dialog` and the Tailwind radius scale are `0` in the storefront.
-- Type: Poppins Light (300, self-hosted) for `font-display` headings with tight tracking; display sizes `text-display-xl/lg/md/sm`; `eyebrow` and `label-caps` utilities for uppercase tracked labels; buttons are 11–12px uppercase.
+- Type: Fraunces (self-hosted variable font, weights 100–900) everywhere in both apps, replacing Poppins at the client's request; Light (300) for `font-display` headings with slightly tightened tracking; display sizes `text-display-xl/lg/md/sm`; `eyebrow` and `label-caps` utilities for uppercase tracked labels; buttons are 11–12px uppercase.
 - Rhythm: `max-w-site` container with `px-gutter` (`clamp(1.5rem, 6vw, 6rem)`), `py-section` / `py-section-sm` vertical spacing, hairline `line` rules instead of boxed cards where possible.
 - Buttons: primary is `brand-950` with a `brand-700` hover; secondary is an outline that fills dark on hover; a `link` variant renders underlined uppercase text links.
 - Dark bands (`brand-950`) use pale-yellow labels and add the `on-dark` class so focus rings switch to pale yellow; `white/15` is the divider opacity on dark.

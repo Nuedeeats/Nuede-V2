@@ -21,8 +21,9 @@
   --tracking-eyebrow: 0.3em;
   --tracking-label: 0.18em;
   --tracking-nav: 0.16em;
-  --tracking-heading: -0.03em;
-  --tracking-display: -0.04em;
+  /* Fraunces is already tightly fitted at display sizes, so headings tighten only slightly. */
+  --tracking-heading: -0.015em;
+  --tracking-display: -0.02em;
 
   /* Type scale. */
   --text-micro: 0.6875rem;
