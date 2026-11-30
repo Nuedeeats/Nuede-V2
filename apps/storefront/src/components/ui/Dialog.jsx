@@ -70,15 +70,15 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       onClick={handleBackdrop}
       onClose={() => { if (open) onClose(); }}
     >
-      <div className="flex items-start justify-between gap-6 border-b border-line p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-6 border-b border-line px-5 py-6 sm:px-8 sm:py-7">
         <div>
-          <h2 id={titleId} className="font-display text-2xl text-brand-950">{title}</h2>
+          <h2 id={titleId} className="font-display text-[clamp(1.5rem,2.4vw,2rem)] leading-tight text-brand-950">{title}</h2>
           {description ? <p id={descriptionId} className="mt-2 text-sm leading-6 text-muted">{description}</p> : null}
         </div>
         <IconButton label="Close dialog" onClick={onClose}><X className="size-5" aria-hidden="true" /></IconButton>
       </div>
-      <div className={contentClassName || "p-5 sm:p-6"}>{children}</div>
-      {footer ? <div className={`flex flex-wrap justify-end gap-3 border-t border-line p-5 sm:p-6 ${footerClassName}`}>{footer}</div> : null}
+      <div className={contentClassName || "p-5 sm:p-8"}>{children}</div>
+      {footer ? <div className={`flex flex-wrap justify-end gap-3 border-t border-line p-5 sm:px-8 sm:py-6 ${footerClassName}`}>{footer}</div> : null}
     </dialog>
   );
 }

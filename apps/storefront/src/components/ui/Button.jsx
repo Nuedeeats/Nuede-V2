@@ -2,22 +2,25 @@ import { LoaderCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const variants = {
-  primary: "bg-brand-700 text-white hover:bg-brand-900 active:bg-brand-950",
+  primary: "bg-brand-950 text-white hover:bg-brand-700 active:bg-brand-900",
   inverse: "bg-white text-brand-950 hover:bg-brand-100 active:bg-brand-200",
-  secondary: "border border-brand-950 bg-transparent text-brand-950 hover:bg-brand-100",
-  ghost: "bg-transparent text-brand-950 hover:bg-brand-100",
+  secondary: "border border-brand-950 bg-transparent text-brand-950 hover:bg-brand-950 hover:text-white active:bg-brand-900",
+  ghost: "bg-transparent text-brand-950 hover:bg-brand-100 active:bg-line",
+  link: "min-h-8 border-b border-current bg-transparent pt-1 pb-1.5 text-brand-700 hover:text-brand-950",
   destructive: "bg-danger text-white hover:brightness-90",
 };
 
 const sizes = {
-  small: "min-h-10 px-4 text-sm",
-  medium: "min-h-11 px-5 text-sm",
-  large: "min-h-12 px-6 text-base",
+  small: "min-h-11 px-5 text-micro",
+  medium: "min-h-12 px-6 text-micro",
+  large: "min-h-14 px-10 text-xs",
 };
 
 /** Builds the shared visual classes for button variants and sizes. */
 function buttonClasses({ variant = "primary", size = "medium", className = "" }) {
-  return `inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`;
+  // A text link carries no box padding, so sizes apply only to boxed variants.
+  const sizing = variant === "link" ? "text-micro" : sizes[size];
+  return `label-caps font-medium inline-flex items-center justify-center gap-3 rounded-control text-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizing} ${className}`;
 }
 
 /** Renders a consistent native button, internal link, or external link. */
@@ -49,7 +52,7 @@ export function Button({ to, href, type = "button", busy = false, variant = "pri
 export function IconButton({ label, children, className = "", ...props }) {
   return (
     <button
-      className={`inline-grid size-11 place-items-center rounded-control border border-line bg-surface text-brand-950 transition-colors hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-grid size-11 place-items-center rounded-control border border-brand-950 bg-transparent text-brand-950 transition-colors hover:bg-brand-950 hover:text-white active:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       type="button"
       aria-label={label}
       {...props}

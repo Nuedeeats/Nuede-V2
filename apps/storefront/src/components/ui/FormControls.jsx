@@ -1,13 +1,13 @@
 import { useId } from "react";
 
-const controlClasses = "min-h-11 w-full rounded-control border border-line bg-surface px-3.5 text-sm text-ink transition-colors placeholder:text-muted/70 hover:border-muted focus:border-brand-700 disabled:cursor-not-allowed disabled:bg-line/40 disabled:text-muted";
+const controlClasses = "min-h-12 w-full rounded-control border border-line bg-surface px-4 text-sm text-ink transition-colors placeholder:text-muted/70 hover:border-muted focus:border-brand-950 disabled:cursor-not-allowed disabled:bg-line/40 disabled:text-muted";
 
 /** Connects a form control with its label, help text, and validation error. */
 function FieldShell({ id, label, required, help, error, children, className = "" }) {
   const descriptionId = help || error ? `${id}-description` : undefined;
   return (
-    <div className={`grid gap-2 ${className}`}>
-      <label className="text-sm font-semibold text-brand-950" htmlFor={id}>
+    <div className={`grid gap-3 ${className}`}>
+      <label className="label-caps text-xs font-medium text-brand-950" htmlFor={id}>
         {label}{required ? <span className="ml-1 text-danger" aria-hidden="true">*</span> : null}
       </label>
       {children({ descriptionId })}
@@ -66,7 +66,7 @@ export function CheckboxField({ id: suppliedId, label, help, ...props }) {
     <div className="flex items-start gap-3">
       <input id={id} type="checkbox" className="mt-1 size-4 accent-brand-700" aria-describedby={help ? `${id}-help` : undefined} {...props} />
       <div>
-        <label htmlFor={id} className="text-sm font-semibold text-brand-950">{label}</label>
+        <label htmlFor={id} className="text-sm font-medium text-brand-950">{label}</label>
         {help ? <p id={`${id}-help`} className="mt-1 text-sm text-muted">{help}</p> : null}
       </div>
     </div>
