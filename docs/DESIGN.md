@@ -1,5 +1,16 @@
 # Nuede visual foundation
 
+## 2026 storefront redesign (supersedes the storefront shape and type notes below)
+
+The storefront follows the editorial redesign recorded in `REDESIGN_PLAN.md`. Colors are unchanged; only shape, rhythm and type moved. The tokens live in `apps/storefront/src/styles.css` (storefront only, so admin keeps its radii):
+
+- Square geometry: `--radius-control`, `--radius-card`, `--radius-dialog` and the Tailwind radius scale are `0` in the storefront.
+- Type: Poppins Light (300, self-hosted) for `font-display` headings with tight tracking; display sizes `text-display-xl/lg/md/sm`; `eyebrow` and `label-caps` utilities for uppercase tracked labels; buttons are 11–12px uppercase.
+- Rhythm: `max-w-site` container with `px-gutter` (`clamp(1.5rem, 6vw, 6rem)`), `py-section` / `py-section-sm` vertical spacing, hairline `line` rules instead of boxed cards where possible.
+- Buttons: primary is `brand-950` with a `brand-700` hover; secondary is an outline that fills dark on hover; a `link` variant renders underlined uppercase text links.
+- Dark bands (`brand-950`) use pale-yellow labels and add the `on-dark` class so focus rings switch to pale yellow; `white/15` is the divider opacity on dark.
+- Header: navigation left, centred logo, outlined basket right; the inline navigation appears from 1280px, the menu dialog below that.
+
 ## Cycle 17 content completion
 
 The homepage now has a dark promotional hero with controllable slides, live featured cards, a brand section, published testimonial carousel, native FAQ disclosures, a visible nutrition note, private feedback form and configurable contact/footer links. Live catalog images use the existing image component; a deliberate typographic hero remains usable when photography is missing. Historical fixture references below describe earlier cycles, not the current homepage.
