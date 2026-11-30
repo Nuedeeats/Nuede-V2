@@ -73,9 +73,9 @@ export function MealPlanPricingPanel() {
     {query.isError ? <ErrorState title="Meal plan pricing is unavailable" message={isPricingPermissionError(query.error) ? "Your account can't view meal plan pricing. Ask an owner or administrator." : "No defaults are assumed and no changes were made."} action={isPricingPermissionError(query.error) ? null : <Button onClick={() => query.refetch()}>Try again</Button>} /> : null}
     {query.isSuccess ? <Panel className="p-5 sm:p-7">
       <div className="flex items-start gap-3">
-        <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-700"><BadgePercent className="size-5" aria-hidden="true" /></div>
+        <div className="grid size-10 shrink-0 place-items-center bg-brand-100 text-brand-700"><BadgePercent className="size-5" aria-hidden="true" /></div>
         <div>
-          <h2 id="meal-plan-pricing-heading" className="text-xl font-semibold text-brand-950">Meal plan pricing</h2>
+          <h2 id="meal-plan-pricing-heading" className="font-display text-2xl text-brand-950">Meal plan pricing</h2>
           <ul className="mt-2 grid list-disc gap-1 pl-5 text-sm leading-6 text-muted">
             <li>Plan price = sum of the plan&apos;s meal prices minus this discount.</li>
             <li>If the discount would push a plan below the minimum margin, the discount is automatically reduced for that plan.</li>

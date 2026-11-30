@@ -31,7 +31,7 @@ export function PricingBreakdown({ price, priceLabel = "Customer price" }) {
 export function MealPlanPricingSummary({ pricing, loading = false }) {
   return <section className="grid gap-3 rounded-control border border-line bg-canvas p-3" aria-label="Plan pricing (no allergies)">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 className="text-sm font-semibold text-brand-950">Pricing (no allergies)</h3>
+      <h3 className="text-sm font-medium text-brand-950">Pricing (no allergies)</h3>
       <p className="text-xs text-muted">Cost and margin are visible to admins only.</p>
     </div>
     {loading ? <p className="text-sm text-muted" role="status">Calculating the price…</p>

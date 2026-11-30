@@ -28,7 +28,7 @@ export function SalesTrendChart({ dailySales = [], metric = "revenue", compact =
   const Chart = isRevenue ? AreaChart : BarChart;
   const ticks = data.length > 45 ? 14 : data.length > 14 ? 7 : 0;
   return <Panel className="min-w-0 p-5 sm:p-6" aria-labelledby={`${metric}-trend-title`}>
-    <h2 id={`${metric}-trend-title`} className="text-lg font-semibold text-brand-950">{title}</h2>
+    <h2 id={`${metric}-trend-title`} className="font-display text-xl text-brand-950">{title}</h2>
     <p className="mt-1 text-sm text-muted">{description}</p>
     <div className={compact ? "mt-5 h-56" : "mt-5 h-72"}>
       <ResponsiveContainer width="100%" height="100%">

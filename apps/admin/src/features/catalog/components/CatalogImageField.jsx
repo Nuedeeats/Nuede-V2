@@ -57,7 +57,7 @@ export function CatalogImageField({ label, currentPath, file, onFileChange, remo
         <div>
           <input ref={inputRef} id={id} type="file" accept={catalogImageTypes.join(",")} className="sr-only" onChange={selectFile} disabled={disabled} aria-describedby={id + "-help" + (error ? " " + id + "-error" : "")} />
           <div className="flex flex-wrap gap-2">
-            <label htmlFor={id} className={"inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-brand-950 bg-surface px-4 text-sm font-semibold text-brand-950 transition-colors hover:bg-brand-100 " + (disabled ? "pointer-events-none opacity-50" : "cursor-pointer")}><Upload className="size-4" aria-hidden="true" />{previewUrl ? "Replace image" : "Choose image"}</label>
+            <label htmlFor={id} className={"label-caps inline-flex min-h-11 items-center justify-center gap-2.5 rounded-control border border-brand-950 bg-surface px-5 text-micro font-medium text-brand-950 press hover:bg-brand-950 hover:text-white " + (disabled ? "pointer-events-none opacity-50" : "cursor-pointer")}><Upload className="size-4" aria-hidden="true" />{previewUrl ? "Replace image" : "Choose image"}</label>
             {previewUrl ? <Button type="button" variant="ghost" onClick={remove} disabled={disabled}><Trash2 className="size-4" aria-hidden="true" />Remove image</Button> : null}
             {removeImage && currentPath ? <Button type="button" variant="ghost" onClick={() => onRemoveImageChange(false)} disabled={disabled}>Undo removal</Button> : null}
           </div>

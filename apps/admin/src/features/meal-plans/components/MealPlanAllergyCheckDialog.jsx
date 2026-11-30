@@ -48,13 +48,13 @@ function MealPlanAllergyCheckDialogContent({ open, onClose, plan, context, initi
               : <p className="font-semibold">{allergies.length === 0 ? "No allergies selected: the plan as scheduled." : check.substitutionCount ? `${check.substitutionCount} ${check.substitutionCount === 1 ? "meal" : "meals"} swapped. Every slot is safe.` : "No swaps needed. Every slot is safe."}</p>}
           </div>
           <section className="grid gap-3" aria-labelledby="allergy-check-price-heading">
-            <h3 id="allergy-check-price-heading" className="font-semibold text-brand-950">Price after swaps</h3>
+            <h3 id="allergy-check-price-heading" className="font-medium text-brand-950">Price after swaps</h3>
             {check.price ? <PricingBreakdown price={check.price} priceLabel="Customer price" /> : <p className="text-sm text-muted">The price can't be calculated: a meal has no price or the pricing settings could not be loaded.</p>}
           </section>
           <ol className="grid gap-3" aria-label="Schedule for these allergies">{rowsByDay(check.rows).map(([dayNumber, rows]) => <li key={dayNumber} className="rounded-control border border-line p-3">
-            <h3 className="font-semibold text-brand-950">Day {dayNumber}</h3>
+            <h3 className="font-medium text-brand-950">Day {dayNumber}</h3>
             <ul className="mt-2 grid gap-2">{rows.map((row) => <li key={row.key} className={`grid gap-1 rounded-control p-2 text-sm ${row.unresolvedText ? "border-2 border-danger bg-red-50" : row.swapped ? "border border-warning/40 bg-amber-50" : ""}`}>
-              <p className="flex flex-wrap items-center gap-2"><strong>{row.slotLabel}</strong> · {row.meal}{row.swapped ? <span className="inline-flex items-center gap-1 rounded-full border border-warning px-2 text-xs font-semibold text-warning"><ArrowLeftRight className="size-3" aria-hidden="true" />Swapped</span> : null}</p>
+              <p className="flex flex-wrap items-center gap-2"><strong>{row.slotLabel}</strong> · {row.meal}{row.swapped ? <span className="inline-flex items-center gap-1 border border-warning px-2 text-xs font-semibold text-warning"><ArrowLeftRight className="size-3" aria-hidden="true" />Swapped</span> : null}</p>
               {row.replacesText ? <p className="text-xs text-brand-950">{row.replacesText}</p> : null}
               {row.unresolvedText ? <p className="text-xs font-semibold text-danger">{row.unresolvedText}</p> : null}
             </li>)}</ul>

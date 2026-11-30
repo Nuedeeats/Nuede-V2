@@ -35,7 +35,7 @@ export function MealPlanCard({ plan, summary, pending = false, pricingLoading = 
       <PlanImage path={plan.imagePath} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id={`${reasonsId}-title`} className="text-xl font-semibold text-brand-950">{plan.name}</h2>
+          <h2 id={`${reasonsId}-title`} className="font-display text-2xl text-brand-950">{plan.name}</h2>
           <StatusBadge tone={statusTones[plan.status]}>{MEAL_PLAN_STATUS_LABELS[plan.status] || plan.status}</StatusBadge>
         </div>
         <p className="mt-1 font-mono text-xs text-muted">/meal-plans/{plan.slug}</p>

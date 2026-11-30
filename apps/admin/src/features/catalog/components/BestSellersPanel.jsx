@@ -27,7 +27,7 @@ export function BestSellersPanel({ preview, rankingQuery, pendingId = null, clea
   return <Panel className="mt-4 p-4 sm:p-5" aria-labelledby="best-sellers-heading">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 id="best-sellers-heading" className="flex items-center gap-2 font-semibold text-brand-950"><Star className="size-4 text-brand-700" aria-hidden="true" />Best sellers on the home page</h2>
+        <h2 id="best-sellers-heading" className="flex items-center gap-2 font-medium text-brand-950"><Star className="size-4 text-brand-700" aria-hidden="true" />Best sellers on the home page</h2>
         <ModeSummary preview={preview} rankingQuery={rankingQuery} />
       </div>
       {preview.picks.length ? <Button size="small" variant="secondary" busy={clearing} disabled={clearing} onClick={onClear}>Go back to automatic</Button> : null}

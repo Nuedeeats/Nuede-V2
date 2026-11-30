@@ -144,7 +144,7 @@ function MealPlanScheduleDialogContent({ open, onClose, plan, products, catalog,
       </section>
 
       <section className="grid gap-3 rounded-card border border-line p-4" aria-labelledby="schedule-summary-heading" aria-live="polite">
-        <h3 id="schedule-summary-heading" className="font-semibold text-brand-950">Plan summary</h3>
+        <h3 id="schedule-summary-heading" className="font-medium text-brand-950">Plan summary</h3>
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div><dt className="text-xs text-muted">Meals filled</dt><dd className="font-semibold">{completion.filled} / {completion.expected}</dd></div>
           <div><dt className="text-xs text-muted">Average kcal / day</dt><dd className="font-semibold">{formatNutritionValue("calories", average.calories)}</dd></div>
@@ -163,7 +163,7 @@ function MealPlanScheduleDialogContent({ open, onClose, plan, products, catalog,
       <ol className="grid gap-4">{grid.map((day) => <li key={day.dayNumber}>
         <section className="rounded-card border border-line p-4" aria-labelledby={`schedule-day-${day.dayNumber}`}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 id={`schedule-day-${day.dayNumber}`} className="font-semibold text-brand-950">Day {day.dayNumber}</h3>
+            <h3 id={`schedule-day-${day.dayNumber}`} className="font-medium text-brand-950">Day {day.dayNumber}</h3>
             <p className="text-sm text-muted">Day total: {energyAndProtein(day.nutrition)}</p>
           </div>
           <div className={`mt-3 grid gap-3 sm:grid-cols-2 ${day.cells.length > 2 ? "xl:grid-cols-4" : ""}`}>

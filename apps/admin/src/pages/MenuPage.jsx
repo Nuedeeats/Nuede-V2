@@ -54,7 +54,7 @@ function MealPlanDataGaps({ costGapCount, slotGapCount, costsQuery, onShow }) {
     : costGapCount === null
       ? <p className="text-sm text-warning" role="status">Cost prices could not be loaded, so meals without one are not counted.</p>
       : <GapLine count={costGapCount} gap="no cost price" doneText="Every available meal has a cost price." onShow={() => onShow(MEAL_SLOT_GAP_FILTERS.noCost)} />;
-  return <Panel className="mt-4 p-4 sm:p-5" aria-labelledby="meal-plan-data-heading"><h2 id="meal-plan-data-heading" className="font-semibold text-brand-950">Meal plan data</h2><p className="mt-1 text-sm text-muted">Meal plan swaps and pricing need a cost price and at least one swap slot on every available meal.</p><div className="mt-3 grid gap-2">{costLine}<GapLine count={slotGapCount} gap="no swap slots" doneText="Every available meal has at least one swap slot." onShow={() => onShow(MEAL_SLOT_GAP_FILTERS.noSlots)} /></div></Panel>;
+  return <Panel className="mt-4 p-4 sm:p-5" aria-labelledby="meal-plan-data-heading"><h2 id="meal-plan-data-heading" className="font-medium text-brand-950">Meal plan data</h2><p className="mt-1 text-sm text-muted">Meal plan swaps and pricing need a cost price and at least one swap slot on every available meal.</p><div className="mt-3 grid gap-2">{costLine}<GapLine count={slotGapCount} gap="no swap slots" doneText="Every available meal has at least one swap slot." onShow={() => onShow(MEAL_SLOT_GAP_FILTERS.noSlots)} /></div></Panel>;
 }
 
 /** One gap count line with a "Show them" filter shortcut. */

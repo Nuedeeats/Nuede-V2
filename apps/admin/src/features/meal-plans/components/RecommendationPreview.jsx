@@ -20,7 +20,7 @@ export function RecommendationPreview({ plans, catalog }) {
 
   return <Panel className="grid gap-5 p-5" aria-labelledby="recommendation-preview-heading">
     <div>
-      <h2 id="recommendation-preview-heading" className="text-lg font-semibold text-brand-950">Recommendation preview</h2>
+      <h2 id="recommendation-preview-heading" className="font-display text-xl text-brand-950">Recommendation preview</h2>
       <p className="mt-1 text-sm text-muted">Answer the customer quiz here to check what it would recommend. Nothing is saved.</p>
     </div>
     <div className="grid gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
@@ -38,7 +38,7 @@ export function RecommendationPreview({ plans, catalog }) {
       <div className="grid content-start gap-4">
         <div className="rounded-control border border-line bg-canvas p-4" role="status" aria-live="polite">
           {result.recommended ? <>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700">Recommended</p>
+            <p className="eyebrow text-brand-700">Recommended</p>
             <p className="mt-1 text-xl font-semibold text-brand-950">{result.recommended.plan.name}</p>
             <p className="mt-1 text-sm text-muted">{result.reason}</p>
           </> : result.allPlansConflict ? <>

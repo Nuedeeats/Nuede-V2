@@ -17,13 +17,13 @@ const cellTones = {
 export function AllergenCoverageMatrix({ matrix, onOpenCell }) {
   return <Panel className="grid min-w-0 gap-4 p-5" aria-labelledby="allergen-coverage-heading">
     <div>
-      <h2 id="allergen-coverage-heading" className="text-lg font-semibold text-brand-950">Allergen coverage</h2>
+      <h2 id="allergen-coverage-heading" className="font-display text-xl text-brand-950">Allergen coverage</h2>
       <p className="mt-1 text-sm text-muted">What happens to each plan for a customer with one allergy. Select a cell to see the swapped schedule and its price.</p>
     </div>
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Allergen coverage table">
       <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
         <caption className="sr-only">Allergen coverage: plans by single allergen</caption>
-        <thead><tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
+        <thead><tr className="border-b border-line label-caps text-micro text-muted">
           <th scope="col" className="px-2 py-2">Plan</th>
           {matrix.allergens.map(({ key, label }) => <th key={key} scope="col" className="px-2 py-2">{label}</th>)}
         </tr></thead>
