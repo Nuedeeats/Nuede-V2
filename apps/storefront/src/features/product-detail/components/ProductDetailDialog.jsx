@@ -46,7 +46,7 @@ function VariantSelector({ product, variants, selectedId, onChange }) {
   const firstOrderableId = variants.find((variant) => isVariantOrderableForProduct(product, variant))?.id;
   return (
     <fieldset>
-      <legend className="font-semibold text-brand-950">Choose your meal option</legend>
+      <legend className="label-caps text-xs font-medium text-brand-950">Choose your meal option</legend>
       <p className="mt-1 text-sm text-muted">
         {product.requiresVariantSelection ? "Select one option to continue." : "We've selected the usual option when it's available."}
       </p>
@@ -56,7 +56,7 @@ function VariantSelector({ product, variants, selectedId, onChange }) {
           const selected = selectedId === variant.id;
           const status = statusPresentation[variant.status] || statusPresentation.unavailable;
           return (
-            <label key={variant.id} className={`flex min-w-0 items-start gap-3 rounded-control border p-3 transition-colors ${selected ? "border-brand-700 bg-brand-100" : "border-line bg-surface"} ${orderable ? "cursor-pointer hover:border-brand-700" : "cursor-not-allowed opacity-70"}`}>
+            <label key={variant.id} className={`flex min-w-0 items-start gap-3 rounded-control border p-4 transition-colors ${selected ? "border-brand-700 bg-brand-100" : "border-line bg-surface"} ${orderable ? "cursor-pointer hover:border-brand-700" : "cursor-not-allowed opacity-70"}`}>
               <input
                 type="radio"
                 name={`variant-${product.id}`}
@@ -69,7 +69,7 @@ function VariantSelector({ product, variants, selectedId, onChange }) {
               />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-brand-950">{variant.name}</span>
+                  <span className="font-medium text-brand-950">{variant.name}</span>
               {product.defaultVariantId === variant.id ? <Badge tone="neutral">Standard</Badge> : null}
                   {!orderable ? <Badge tone={status.tone}>{status.label}</Badge> : null}
                 </span>
@@ -89,16 +89,16 @@ function AddonSelector({ addons, selectedIds, onToggle }) {
   if (!addons.length) return null;
   return (
     <fieldset>
-      <legend className="font-semibold text-brand-950">Add something extra</legend>
+      <legend className="label-caps text-xs font-medium text-brand-950">Add something extra</legend>
       <p className="mt-1 text-sm text-muted">Optional. Choose as many compatible add-ons as you like.</p>
       <div className="mt-3 grid gap-2">
         {addons.map((addon) => {
           const selected = selectedIds.includes(addon.id);
           return (
-            <label key={addon.id} className={`flex min-w-0 items-start gap-3 rounded-control border p-3 transition-colors ${selected ? "border-brand-700 bg-brand-100" : "border-line"} ${addon.isAvailable ? "cursor-pointer hover:border-brand-700" : "cursor-not-allowed opacity-70"}`}>
+            <label key={addon.id} className={`flex min-w-0 items-start gap-3 rounded-control border p-4 transition-colors ${selected ? "border-brand-700 bg-brand-100" : "border-line"} ${addon.isAvailable ? "cursor-pointer hover:border-brand-700" : "cursor-not-allowed opacity-70"}`}>
               <input type="checkbox" checked={selected} disabled={!addon.isAvailable} onChange={() => onToggle(addon.id)} className="mt-1 size-4 shrink-0 accent-brand-700" />
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-2 font-semibold text-brand-950">
+                <span className="flex flex-wrap items-center gap-2 font-medium text-brand-950">
                   {addon.name}{!addon.isAvailable ? <Badge tone="neutral">Unavailable</Badge> : null}
                 </span>
                 <span className="mt-1 block text-sm text-muted">+{priceLabel(addon.priceKobo)} · {nutritionPreview(addon.nutrition)}</span>
@@ -162,7 +162,7 @@ export function ProductDetailDialog({ product, open, onClose, onConfigured, init
     >
       <div className="grid min-w-0 gap-6 sm:p-6 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.1fr)] lg:gap-8">
         <div className="min-w-0">
-          <ProductImage key={displayImageUrl || "missing"} src={displayImageUrl} alt={displaySource?.name ? `${product.name}, ${displaySource.name}` : product.name} className="rounded-card sm:sticky sm:top-0 lg:aspect-square" eager />
+          <ProductImage key={displayImageUrl || "missing"} src={displayImageUrl} alt={displaySource?.name ? `${product.name}, ${displaySource.name}` : product.name} className="sm:sticky sm:top-0 lg:aspect-[4/5]" eager />
         </div>
         <div className="min-w-0 space-y-6">
           <section aria-labelledby={`detail-overview-${product.id}`}>
@@ -171,29 +171,29 @@ export function ProductDetailDialog({ product, open, onClose, onConfigured, init
               <Badge tone={status.tone}>{status.label}</Badge>
               <FavoriteButton productId={product.id} productName={product.name} />
             </div>
-            <h3 id={`detail-overview-${product.id}`} className="mt-3 font-display text-3xl leading-tight text-brand-950">
+            <h3 id={`detail-overview-${product.id}`} className="mt-4 font-display text-display-sm text-brand-950">
               {displaySource?.name && product.isGrouped ? displaySource.name : product.name}
             </h3>
             <p className="mt-3 text-sm leading-6 text-muted">{displayDescription || "Description coming soon."}</p>
-            <p className="mt-4 text-xl font-semibold text-brand-950">{price.complete ? `${formatKobo(price.unitPriceKobo)} each` : priceLabel(displaySource?.priceKobo ?? product.priceKobo)}</p>
+            <p className="mt-5 text-xl font-medium text-brand-950">{price.complete ? `${formatKobo(price.unitPriceKobo)} each` : priceLabel(displaySource?.priceKobo ?? product.priceKobo)}</p>
           </section>
 
           <VariantSelector product={product} variants={customization.visibleVariants} selectedId={customization.variantId} onChange={customization.chooseVariant} />
           <AddonSelector addons={customization.compatibleAddons} selectedIds={customization.addonIds} onToggle={customization.toggleAddon} />
 
           <section aria-labelledby={`allergens-${product.id}`}>
-            <h3 id={`allergens-${product.id}`} className="font-semibold text-brand-950">Allergens</h3>
+            <h3 id={`allergens-${product.id}`} className="label-caps text-xs font-medium text-brand-950">Allergens</h3>
             <p className="mt-2 text-sm leading-6 text-muted">{allergenSummary(product, product.isGrouped ? customization.selectedVariant : null)}</p>
           </section>
 
           <section aria-labelledby={`nutrition-${product.id}`}>
-            <h3 id={`nutrition-${product.id}`} className="font-semibold text-brand-950">Nutrition for this selection</h3>
+            <h3 id={`nutrition-${product.id}`} className="label-caps text-xs font-medium text-brand-950">Nutrition for this selection</h3>
             <div className="mt-3"><ConfiguredNutrition nutrition={nutrition} quantity={customization.quantity} /></div>
           </section>
 
           <section className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line p-4" aria-labelledby={`quantity-${product.id}`}>
             <div>
-              <h3 id={`quantity-${product.id}`} className="font-semibold text-brand-950">Quantity</h3>
+              <h3 id={`quantity-${product.id}`} className="label-caps text-xs font-medium text-brand-950">Quantity</h3>
               <p className="mt-1 text-sm text-muted">Choose how many meals you'd like.</p>
             </div>
             <div className="flex items-center gap-3" role="group" aria-label={`Quantity for ${product.name}`}>
