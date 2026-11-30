@@ -60,7 +60,7 @@ export function SavedPage() {
   ) : null;
 
   return (
-    <Container className="py-10 sm:py-14 lg:py-18">
+    <Container className="pb-section">
       <PageHeader
         eyebrow="Saved meals"
         title="Good meals should be easy to find again."
@@ -77,12 +77,12 @@ export function SavedPage() {
       ) : menuQuery.isError ? (
         <ErrorState className="mt-8" title="We couldn't load your saved meals" message="Your saved meals are still here. Check your connection and try again." action={<Button onClick={() => menuQuery.refetch()}>Try again</Button>} />
       ) : savedProducts.length ? (
-        <section className="mt-8 sm:mt-10" aria-labelledby="saved-meal-list-heading">
+        <section className="border-t border-line pt-10" aria-labelledby="saved-meal-list-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="saved-meal-list-heading" className="font-display text-2xl text-brand-950">Your saved meals</h2>
-            <p className="text-sm text-muted">{savedProducts.length} {savedProducts.length === 1 ? "meal" : "meals"} available</p>
+            <h2 id="saved-meal-list-heading" className="font-display text-display-sm text-brand-950">Your saved meals</h2>
+            <p className="label-caps text-micro text-muted">{savedProducts.length} {savedProducts.length === 1 ? "meal" : "meals"} available</p>
           </div>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-12 grid gap-x-10 gap-y-20 sm:grid-cols-2 lg:grid-cols-3 xl:gap-x-12 xl:gap-y-24">
             {savedProducts.map((product) => (
               <MenuProductCard key={product.id} product={product} onOpenDetails={() => setDetailProductId(product.id)} />
             ))}
