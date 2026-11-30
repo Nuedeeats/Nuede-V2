@@ -10,7 +10,7 @@ import { Card } from "../../../components/ui/Surface.jsx";
 export function DeliveryDetailsSection({ register, errors, zones, disabled, perDay = false }) {
   return (
     <Card as="section" className="p-5 sm:p-7" aria-labelledby="delivery-details-title">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">01 · Delivery details</p>
+      <p className="eyebrow text-brand-700">01 · Delivery details</p>
       <h2 id="delivery-details-title" className="mt-2 font-display text-3xl text-brand-950">Where should it go?</h2>
       <p className="mt-2 text-sm leading-6 text-muted">Guest checkout is quick: tell us where and how to reach you.</p>
       <div className="mt-6 grid gap-5 sm:grid-cols-2">

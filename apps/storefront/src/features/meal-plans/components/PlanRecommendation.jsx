@@ -30,12 +30,12 @@ export function PlanRecommendation({ result, answers, onChangeAnswers, headingRe
   else if (!plan) title = "No plan is available to order right now";
   return (
     <section className="rounded-card border border-line bg-surface p-5 sm:p-8" aria-labelledby="meal-plan-recommendation-title">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">Your result</p>
+      <p className="eyebrow text-brand-700">Your result</p>
       <h2 id="meal-plan-recommendation-title" ref={headingRef} tabIndex="-1" className="mt-2 font-display text-3xl text-brand-950 outline-none">{title}</h2>
       <p className="mt-2 text-sm leading-6 text-muted">{answersSummary(answers)}</p>
       {plan ? (
         <div className="mt-5 rounded-card border border-brand-700 bg-brand-100 p-5">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">Recommended plan</p>
+          <p className="eyebrow text-brand-700">Recommended plan</p>
           <h3 className="mt-2 font-display text-2xl text-brand-950">{plan.name}</h3>
           <p className="mt-2 text-sm font-semibold text-brand-950">{result.reason}</p>
           <p className="mt-2 text-sm text-brand-950">{plan.shapeLabel}</p>

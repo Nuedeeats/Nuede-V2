@@ -19,7 +19,7 @@ export function DietitianConsultation({ allPlansConflict = false, className = ""
           <PhoneCall className="size-5" />
         </span>
         <div>
-          <h2 id={titleId} className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">
+          <h2 id={titleId} className="eyebrow text-brand-700">
             Speak with our dietitian
           </h2>
           <p className="mt-3 text-sm leading-6 text-brand-950">

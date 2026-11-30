@@ -126,7 +126,7 @@ function CartSummary({ items, subtotal, nutrition, onCheckout }) {
       <p className="mt-1 text-xs text-muted">Delivery is calculated at checkout.</p>
 
       <div className="mt-4 rounded-control bg-canvas p-4">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700">Basket nutrition</p>
+        <p className="eyebrow text-brand-700">Basket nutrition</p>
         {nutrition.hasAny ? (
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {NUTRITION_FIELDS.map(({ key, label }) => (

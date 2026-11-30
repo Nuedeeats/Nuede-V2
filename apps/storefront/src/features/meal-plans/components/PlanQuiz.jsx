@@ -46,7 +46,7 @@ export function PlanQuiz({ initialAnswers, answered = false, onComplete, onSkip 
 
   return (
     <form className="rounded-card border border-line bg-surface p-5 sm:p-8" noValidate onSubmit={submit} aria-labelledby="meal-plan-quiz-step-title">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">Step {step} of 2</p>
+      <p className="eyebrow text-brand-700">Step {step} of 2</p>
       {step === 1 ? (
         <>
           <h2 id="meal-plan-quiz-step-title" ref={headingRef} tabIndex="-1" className="mt-2 font-display text-3xl text-brand-950 outline-none">What's your main goal?</h2>

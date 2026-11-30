@@ -151,7 +151,7 @@ export function ProductDetailDialog({ product, open, onClose, onConfigured, init
       footer={(
         <>
           <div className="mr-auto min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Estimated total</p>
+            <p className="label-caps text-micro font-medium text-muted">Estimated total</p>
             <p className="mt-1 font-display text-2xl text-brand-950">{price.complete ? formatKobo(price.linePriceKobo) : "Price unavailable"}</p>
           </div>
           <Button size="large" disabled={!customization.validation.valid} onClick={customization.submit}>
@@ -167,7 +167,7 @@ export function ProductDetailDialog({ product, open, onClose, onConfigured, init
         <div className="min-w-0 space-y-6">
           <section aria-labelledby={`detail-overview-${product.id}`}>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">{product.categoryName}</p>
+              <p className="eyebrow text-brand-700">{product.categoryName}</p>
               <Badge tone={status.tone}>{status.label}</Badge>
               <FavoriteButton productId={product.id} productName={product.name} />
             </div>

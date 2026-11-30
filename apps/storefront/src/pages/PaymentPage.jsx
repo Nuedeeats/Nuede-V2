@@ -42,9 +42,9 @@ export function PaymentPage() {
 
           {payment ? (
             <dl className="mt-7 grid gap-4 rounded-control bg-canvas p-5 text-left sm:grid-cols-3">
-              <div><dt className="text-xs uppercase tracking-[0.12em] text-muted">Order number</dt><dd className="mt-1 break-words font-semibold text-brand-950">{payment.orderReference}</dd></div>
-              <div><dt className="text-xs uppercase tracking-[0.12em] text-muted">Amount</dt><dd className="mt-1 font-semibold text-brand-950">{formatKobo(payment.amountKobo)}</dd></div>
-              <div><dt className="text-xs uppercase tracking-[0.12em] text-muted">Payment reference</dt><dd className="mt-1 break-all text-sm font-semibold text-brand-950">{payment.paymentReference}</dd></div>
+              <div><dt className="label-caps text-micro text-muted">Order number</dt><dd className="mt-1 break-words font-semibold text-brand-950">{payment.orderReference}</dd></div>
+              <div><dt className="label-caps text-micro text-muted">Amount</dt><dd className="mt-1 font-semibold text-brand-950">{formatKobo(payment.amountKobo)}</dd></div>
+              <div><dt className="label-caps text-micro text-muted">Payment reference</dt><dd className="mt-1 break-all text-sm font-semibold text-brand-950">{payment.paymentReference}</dd></div>
             </dl>
           ) : null}
 

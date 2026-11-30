@@ -14,7 +14,7 @@ export function ConfiguredNutrition({ nutrition, quantity }) {
           const complete = nutrition[`${key}Complete`];
           return (
             <div key={key} className="rounded-control bg-canvas p-3">
-              <dt className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-muted">{label}</dt>
+              <dt className="label-caps text-[0.625rem] font-medium text-muted">{label}</dt>
               <dd className="mt-1 font-semibold text-brand-950">
                 {formatNutritionValue(key, value)}{value !== null && !complete ? "*" : ""}
               </dd>

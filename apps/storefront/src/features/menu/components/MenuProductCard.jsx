@@ -27,11 +27,11 @@ function NutritionPreview({ nutrition, complete }) {
     nutrition.fatG === null ? null : formatNutritionValue("fatG", nutrition.fatG, { includeLabel: true }),
   ].filter(Boolean);
 
-  if (!values.length) return <p className="text-xs text-muted">Nutrition details unavailable</p>;
+  if (!values.length) return <p className="text-[0.8125rem] leading-7 text-muted">Nutrition details unavailable</p>;
   return (
     <div>
-      <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">{values.map((value) => <span key={value}>{value}</span>)}</p>
-      {!complete ? <p className="mt-1 text-[0.7rem] font-medium text-warning">Partial nutrition information</p> : null}
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] leading-7 text-muted">{values.map((value) => <span key={value}>{value}</span>)}</p>
+      {!complete ? <p className="label-caps mt-1 text-[0.625rem] font-medium text-warning">Partial nutrition information</p> : null}
     </div>
   );
 }
@@ -46,24 +46,24 @@ export const MenuProductCard = memo(function MenuProductCard({ product, onOpenDe
     : `${product.pricePrefix}${formatKobo(product.priceKobo)}`;
 
   return (
-    <Card className={`flex min-w-0 overflow-hidden flex-col ${product.isOrderable ? "" : "bg-surface/75"}`} aria-labelledby={`menu-product-${product.id}`}>
-      <ProductImage key={product.imageUrl || "missing"} src={product.imageUrl} alt={product.name} eager={eager} />
-      <div className="flex flex-1 flex-col p-5 sm:p-6">
+    <Card className={`flex min-w-0 flex-col border-0! bg-transparent! ${product.isOrderable ? "" : "[&_img]:saturate-50"}`} aria-labelledby={`menu-product-${product.id}`}>
+      <ProductImage key={product.imageUrl || "missing"} src={product.imageUrl} alt={product.name} eager={eager} className="aspect-[4/5]!" />
+      <div className="flex flex-1 flex-col pt-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">{product.categoryName}</p>
+          <p className="label-caps text-micro text-muted">{product.categoryName}</p>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Badge tone={status.tone}>{status.label}</Badge>
             <FavoriteButton productId={product.id} productName={product.name} />
           </div>
         </div>
-        <h2 id={`menu-product-${product.id}`} className="mt-3 font-display text-2xl leading-tight text-brand-950"><Link className="rounded hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700" to={productPath(product.slug)}>{product.name}</Link></h2>
-        <p className="mt-2 line-clamp-3 flex-1 text-sm leading-6 text-muted">{product.description || "Description coming soon."}</p>
+        <h2 id={`menu-product-${product.id}`} className="mt-3 font-display text-xl font-normal leading-snug tracking-tight text-brand-950"><Link className="transition-colors hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700" to={productPath(product.slug)}>{product.name}</Link></h2>
+        <p className="mt-3 line-clamp-3 flex-1 text-sm leading-7 text-muted">{product.description || "Description coming soon."}</p>
         {product.isGrouped ? (
-          <p className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-brand-700"><Layers3 className="size-4" aria-hidden="true" />Choose from {product.variantCount} {product.variantCount === 1 ? "option" : "options"}</p>
+          <p className="label-caps mt-4 inline-flex items-center gap-2 text-micro font-medium text-brand-700"><Layers3 className="size-4" strokeWidth={1.5} aria-hidden="true" />Choose from {product.variantCount} {product.variantCount === 1 ? "option" : "options"}</p>
         ) : null}
-        <div className="mt-4 border-y border-line py-3"><NutritionPreview nutrition={product.nutrition} complete={product.hasCompleteNutrition} /></div>
-        <div className="mt-4 flex items-end justify-between gap-4">
-          <div><p className="font-semibold text-brand-950">{price}</p><p className="mt-1 text-xs text-muted">{product.isGrouped ? "Varies by meal option" : status.message}</p></div>
+        <div className="mt-6 border-y border-line py-4"><NutritionPreview nutrition={product.nutrition} complete={product.hasCompleteNutrition} /></div>
+        <div className="mt-6 flex items-end justify-between gap-4">
+          <div><p className="text-[0.9375rem] font-medium text-brand-950">{price}</p><p className="mt-1 text-xs text-muted">{product.isGrouped ? "Varies by meal option" : status.message}</p></div>
           <Button size="small" variant={product.isOrderable ? "primary" : "secondary"} onClick={() => onOpenDetails(product)} aria-label={`${product.isOrderable ? product.isGrouped ? "Choose" : "Customize" : "View details for"} ${product.name}`}>
             {product.isOrderable ? product.isGrouped ? "Choose meal" : "Customize" : "View details"}
           </Button>

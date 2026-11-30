@@ -24,12 +24,12 @@ export function FavoriteButton({ productId, productName, className = "" }) {
   return (
     <button
       type="button"
-      className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control border px-3 text-xs font-semibold transition-colors ${saved ? "border-brand-700 bg-brand-100 text-brand-950" : "border-line bg-surface text-muted hover:border-brand-700 hover:text-brand-950"} ${className}`}
+      className={`label-caps inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control border px-3.5 text-micro font-medium transition-colors ${saved ? "border-brand-700 bg-brand-100 text-brand-950" : "border-line bg-surface text-muted hover:border-brand-950 hover:text-brand-950"} ${className}`}
       aria-label={saved ? `Remove ${productName} from saved meals` : `Save ${productName}`}
       aria-pressed={saved}
       onClick={toggleSaved}
     >
-      <Heart className="size-4" fill={saved ? "currentColor" : "none"} aria-hidden="true" />
+      <Heart className="size-4" strokeWidth={1.5} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
       <span>{saved ? "Saved" : "Save"}</span>
     </button>
   );

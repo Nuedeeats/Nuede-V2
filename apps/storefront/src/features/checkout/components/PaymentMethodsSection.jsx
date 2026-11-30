@@ -4,7 +4,7 @@ import { Card } from "../../../components/ui/Surface.jsx";
 export function PaymentMethodsSection({ methods, register, error, disabled }) {
   return (
     <Card as="section" className="p-5 sm:p-7" aria-labelledby="payment-method-title">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">02 · Payment method</p>
+      <p className="eyebrow text-brand-700">02 · Payment method</p>
       <h2 id="payment-method-title" className="mt-2 font-display text-3xl text-brand-950">How would you like to continue?</h2>
       <fieldset className="mt-6 grid gap-3" disabled={disabled} aria-describedby={error ? "payment-method-error" : undefined}>
         <legend className="sr-only">Payment method</legend>

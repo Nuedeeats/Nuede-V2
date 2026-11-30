@@ -185,7 +185,7 @@ export function MealPlanDetailPage() {
       <div className="mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-8">
           <header>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-700">Meal plan</p>
+            <p className="eyebrow text-brand-700">Meal plan</p>
             <h1 className="mt-3 font-display text-4xl leading-[1.05] text-brand-950 sm:text-5xl">{plan.name}</h1>
             {plan.tagline ? <p className="mt-3 text-lg leading-7 text-muted">{plan.tagline}</p> : null}
             <div className="mt-4 flex flex-wrap gap-2">

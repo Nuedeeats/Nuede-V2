@@ -16,10 +16,10 @@ export function LaunchCountdown() {
   return <section id="launch-countdown" className="launch-countdown" aria-labelledby={headingId}>
     <Container className="launch-countdown-layout">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">A date for your diary</p>
-        <h2 id={headingId} className="launch-countdown-heading mt-3 font-display text-2xl font-semibold text-brand-950 sm:text-3xl">{complete ? "Welcome to Nuede" : "Nuede website officially launches in"}</h2>
+        <p className="eyebrow text-brand-700">A date for your diary</p>
+        <h2 id={headingId} className="launch-countdown-heading mt-5 font-display text-display-sm text-brand-950">{complete ? "Welcome to Nuede" : "Nuede website officially launches in"}</h2>
         {/* Muted grey fails WCAG AA (4.37:1) on the brand-100 band; this keeps a secondary tone above 4.5:1. */}
-        <p className="mt-3 text-sm leading-6 text-brand-950/80">{launchConfig.label}</p>
+        <p className="mt-4 text-sm leading-7 text-brand-950/80">{launchConfig.label}</p>
         <p className="sr-only">{summary}</p>
       </div>
       <div className="launch-countdown-display">

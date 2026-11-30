@@ -15,7 +15,7 @@ function NutritionReview({ nutrition, title = "Order nutrition" }) {
   if (!nutrition?.hasAny) return <p className="mt-3 text-sm text-muted">Nutrition information is unavailable for this order.</p>;
   return (
     <div className="mt-4 rounded-control bg-canvas p-4">
-      <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-700">{title}</p>
+      <p className="eyebrow text-brand-700">{title}</p>
       <dl className="mt-3 grid grid-cols-2 gap-3">
         {NUTRITION_FIELDS.map(({ key, label }) => (
           <div key={key}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-sm font-semibold text-brand-950">{formatNutritionValue(key, nutrition[key])}{nutrition[`${key}Complete`] ? "" : "*"}</dd></div>
@@ -93,7 +93,7 @@ export function CheckoutReview({ source, cartItems, mealPlan = null, mealPlanSel
   if (selectedZone) deliveryValue = deliveryFeeKobo === null ? "Unavailable" : formatKobo(deliveryFeeKobo);
   return (
     <Card as="section" className="p-5 sm:p-6" aria-labelledby="checkout-review-title">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">Order review</p>
+      <p className="eyebrow text-brand-700">Order review</p>
       <h2 id="checkout-review-title" className="mt-2 font-display text-2xl text-brand-950">{source === CHECKOUT_SOURCE.cart ? "Your basket" : "Your meal plan"}</h2>
       {source === CHECKOUT_SOURCE.cart ? <CartReview items={cartItems} /> : <MealPlanReview plan={mealPlan} selection={mealPlanSelection} />}
       <NutritionReview nutrition={nutrition} title={source === CHECKOUT_SOURCE.cart ? "Order nutrition" : "Average nutrition per day"} />

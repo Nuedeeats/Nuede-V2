@@ -18,12 +18,12 @@ export function ProductImage({ src, alt, className = "", eager = false }) {
 
   return (
     <div className={`relative aspect-[4/3] overflow-hidden bg-brand-100 ${className}`}>
-      {state === "loading" ? <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-brand-100 via-surface to-line" aria-hidden="true" /> : null}
+      {state === "loading" ? <div className="absolute inset-0 animate-pulse bg-brand-100" aria-hidden="true" /> : null}
       {showImage ? (
         <img ref={imageRef} src={src} alt={alt} className={`size-full object-cover transition-opacity duration-300 ${state === "loaded" ? "opacity-100" : "opacity-0"}`} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" onLoad={() => setState("loaded")} onError={() => setState("broken")} />
       ) : (
-        <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-brand-100 via-canvas to-line text-brand-700" role="img" aria-label={`${alt} image unavailable`}>
-          <div className="text-center"><ImageOff className="mx-auto size-7" aria-hidden="true" /><span className="mt-2 block text-xs font-semibold">Image unavailable</span></div>
+        <div className="absolute inset-0 grid place-items-center bg-brand-100 text-brand-700" role="img" aria-label={`${alt} image unavailable`}>
+          <div className="text-center"><ImageOff className="mx-auto size-6" strokeWidth={1.5} aria-hidden="true" /><span className="label-caps mt-3 block text-[0.625rem] font-medium">Image unavailable</span></div>
         </div>
       )}
     </div>

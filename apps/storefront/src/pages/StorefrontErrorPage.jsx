@@ -18,7 +18,7 @@ export function StorefrontErrorPage() {
           <div className="mx-auto grid size-14 place-items-center rounded-full bg-brand-100 text-brand-700" aria-hidden="true">
             <AlertTriangle className="size-6" />
           </div>
-          <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-brand-700">We hit a snag</p>
+          <p className="eyebrow mt-5 text-brand-700">We hit a snag</p>
           <h1 id="storefront-error-heading" className="mt-3 font-display text-3xl font-semibold text-brand-950 sm:text-4xl">We couldn&apos;t load Nuede</h1>
           <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-muted sm:text-base">The page ran into an unexpected problem. Check your connection, then try loading it again.</p>
 

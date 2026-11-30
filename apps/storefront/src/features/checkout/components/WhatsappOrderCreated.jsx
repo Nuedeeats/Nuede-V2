@@ -20,9 +20,9 @@ export function WhatsappOrderCreated({ order }) {
           </div>
         </div>
         <dl className="mt-7 grid gap-4 rounded-control bg-canvas p-5 sm:grid-cols-3">
-          <div><dt className="text-xs uppercase tracking-[0.12em] text-muted">Final total</dt><dd className="mt-1 font-display text-2xl text-brand-950">{formatKobo(order.totalKobo)}</dd></div>
-          <div><dt className="text-xs uppercase tracking-[0.12em] text-muted">Payment</dt><dd className="mt-1 font-semibold capitalize text-brand-950">{order.paymentStatus}</dd></div>
-          <div><dt className="text-xs uppercase tracking-[0.12em] text-muted">Order status</dt><dd className="mt-1 font-semibold capitalize text-brand-950">{order.fulfilmentStatus}</dd></div>
+          <div><dt className="label-caps text-micro text-muted">Final total</dt><dd className="mt-1 font-display text-2xl text-brand-950">{formatKobo(order.totalKobo)}</dd></div>
+          <div><dt className="label-caps text-micro text-muted">Payment</dt><dd className="mt-1 font-semibold capitalize text-brand-950">{order.paymentStatus}</dd></div>
+          <div><dt className="label-caps text-micro text-muted">Order status</dt><dd className="mt-1 font-semibold capitalize text-brand-950">{order.fulfilmentStatus}</dd></div>
         </dl>
         {safeUrl ? (
           <div className="mt-7">

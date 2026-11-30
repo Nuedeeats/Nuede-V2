@@ -14,8 +14,8 @@ export function PaystackCheckoutReady({ payment, priceChanged = false }) {
         <p className="text-sm font-semibold text-success">Order created</p>
         <h2 id="paystack-ready-reference" className="mt-1 font-display text-3xl text-brand-950">{payment.orderReference}</h2>
         <dl className="mt-6 grid gap-4 rounded-control bg-canvas p-5 sm:grid-cols-2">
-          <div><dt className="text-xs uppercase tracking-[0.12em] text-muted">Final total</dt><dd className="mt-1 font-display text-2xl text-brand-950">{formatKobo(payment.amountKobo)}</dd></div>
-          <div><dt className="text-xs uppercase tracking-[0.12em] text-muted">Payment status</dt><dd className="mt-1 font-semibold capitalize text-brand-950">Pending</dd></div>
+          <div><dt className="label-caps text-micro text-muted">Final total</dt><dd className="mt-1 font-display text-2xl text-brand-950">{formatKobo(payment.amountKobo)}</dd></div>
+          <div><dt className="label-caps text-micro text-muted">Payment status</dt><dd className="mt-1 font-semibold capitalize text-brand-950">Pending</dd></div>
         </dl>
         <Button className="mt-7 w-full sm:w-auto" size="large" onClick={() => redirectToPaystackCheckout(payment.authorizationUrl)}>
           Continue to Paystack<ArrowRight className="size-4" aria-hidden="true" />
