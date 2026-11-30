@@ -1,5 +1,5 @@
 // An explicit UTC+1 offset keeps every visitor on the same Lagos launch instant.
-const defaultLaunchAt = "2026-12-01T08:00:00+01:00";
+const defaultLaunchAt = "2026-12-14T08:00:00+01:00";
 const absoluteIso = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,3})?)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
 /** Returns an absolute launch timestamp; missing, local-time or invalid env values use the official date. */

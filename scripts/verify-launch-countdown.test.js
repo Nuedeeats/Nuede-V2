@@ -5,12 +5,12 @@ import { getTimeRemaining } from "../apps/storefront/src/features/launch-countdo
 import { createLaunchClock } from "../apps/storefront/src/features/launch-countdown/launchClock.js";
 import { validatePublicEnvironment } from "./public-environment.js";
 
-const target = Date.UTC(2026, 11, 1, 7, 0, 0);
+const target = Date.UTC(2026, 11, 14, 7, 0, 0);
 
 test("launch defaults to 8 AM Lagos, the same absolute instant as 7 AM UTC", () => {
   assert.equal(getLaunchConfig().targetMs, target);
-  assert.equal(getLaunchConfig().launchAt, "2026-12-01T08:00:00+01:00");
-  assert.equal(getLaunchConfig().label, "Tuesday, 1 December 2026 · 8:00 AM (West African Time)");
+  assert.equal(getLaunchConfig().launchAt, "2026-12-14T08:00:00+01:00");
+  assert.equal(getLaunchConfig().label, "Monday, 14 December 2026 · 8:00 AM (West African Time)");
 });
 
 test("launch config safely falls back for invalid, missing, impossible and timezone-less values", () => {
