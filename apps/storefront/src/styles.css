@@ -59,6 +59,11 @@
   &:active:not(:disabled) {
     transform: scale(0.98);
   }
+
+  /* Keyboard focus shows at once rather than fading in (property, not duration, so the reduced-motion override cannot reintroduce a fade). */
+  &:focus-visible {
+    transition-property: none;
+  }
 }
 
 /* Slow, slight photo zoom while a card is hovered. */
