@@ -7,7 +7,8 @@ export function ScrollCarousel({ label, children }) {
   const ref = useRef(null);
   const drag = useRef(null);
   const id = useId();
-  const scroll = (direction) => ref.current?.scrollBy({ left: direction * ref.current.clientWidth * 0.85, behavior: "auto" });
+  // Arrow buttons and arrow keys glide to the next slides unless the visitor prefers reduced motion.
+  const scroll = (direction) => ref.current?.scrollBy({ left: direction * ref.current.clientWidth * 0.85, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   return <div role="region" aria-roledescription="carousel" aria-label={label}>
     <div className="mb-8 flex justify-end gap-3"><IconButton label={`Previous ${label}`} aria-controls={id} onClick={() => scroll(-1)}><ArrowLeft className="size-4" aria-hidden="true" /></IconButton><IconButton label={`Next ${label}`} aria-controls={id} onClick={() => scroll(1)}><ArrowRight className="size-4" aria-hidden="true" /></IconButton></div>
     <div id={id} ref={ref} tabIndex={0} aria-label={`${label}, scroll horizontally for more`}
