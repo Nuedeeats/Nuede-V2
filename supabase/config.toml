@@ -397,6 +397,10 @@ entrypoint = "./functions/paystack-webhook/index.js"
 verify_jwt = false
 entrypoint = "./functions/verify-paystack-payment/index.js"
 
+[functions.quote-meal-plan]
+verify_jwt = false
+entrypoint = "./functions/quote-meal-plan/index.js"
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 

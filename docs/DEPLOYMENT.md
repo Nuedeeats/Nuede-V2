@@ -131,6 +131,76 @@ Check the actual provider delivery log: valid delivery, invalid signature, unkno
 wrong amount/currency, duplicate and concurrent delivery. Inspect database evidence after
 each case; a 200 response alone is insufficient. Keep failed/unknown attempts out of revenue.
 
+## Meal Plan v2 (allergen swaps, calculated prices, margin protection)
+
+Release Meal Plan v2 Cycles 9–12 **together**: the server, storefront and admin must agree
+on calculated plan prices and the `quoteSignature` checkout contract. Cycles 6–7 (schema and
+admin data entry) can go first so the client can enter data. Complete
+[the client data-readiness checklist](MEAL-PLAN-V2-CLIENT-CHECKLIST.md) before customers see v2.
+
+**1. Migrations, in this order** (all additive; `db push` applies them by timestamp after the
+`20261126000100` payment-integrity migration). The full chain is now 27 files, not the
+15 named under "Production Supabase migrations" above.
+
+| Order | Migration | What it does |
+|---|---|---|
+| 1 | `20261130000100_meal_plan_v2_foundation.sql` | `products.meal_slots` (+ one-off backfill from current schedules), admin-only `meal_costs` and `meal_plan_pricing_settings` (row created with every rule off), order and order-item snapshot columns, audit |
+| 2 | `20261130000200_meal_plan_v2_orders.sql` | `create_order_atomic` persists swaps and the price snapshot; the publish guard requires meal prices instead of a plan price |
+| 3 | `20261130000300_meal_plan_v2_admin_visibility.sql` | analytics discount/swap figures; `list_admin_orders` gains `meal_plan_substitution_count` |
+
+Never run `--include-seed`: the local seed sets a 10% discount and sample costs.
+
+**2. New Edge Function.** Deploy `quote-meal-plan` (anonymous, `verify_jwt = false` in
+`supabase/config.toml`; strict input, 8 KiB body cap, `meal_plan_quote` rate-limit bucket):
+
+```sh
+npx supabase functions deploy quote-meal-plan --project-ref <intended-project-ref>
+```
+
+**3. Functions to redeploy** because shared code they bundle changed:
+
+| Function | Changed shared code it imports | Why |
+|---|---|---|
+| `create-whatsapp-order` | `_shared/order/*` (engine → `mealPlan`, `mealPlanQuote`, `snapshots`, `persistence`, `response`), `_shared/whatsapp.js`, `_shared/rateLimit.js`, `_shared/requestBody.js`, `packages/domain` and `packages/validation` | **Required**: swaps, calculated price, signature check, new WhatsApp lines |
+| `initialize-paystack` | `_shared/order/*`, `_shared/rateLimit.js`, `_shared/requestBody.js`, packages | **Required**: same order engine; Paystack amount = calculated total |
+| `verify-paystack-payment` | `_shared/rateLimit.js`, `_shared/requestBody.js` | Recommended, to keep bundles consistent. No behaviour change: new bucket and optional body limit only |
+| `paystack-webhook` | `_shared/requestBody.js` | Recommended, to keep bundles consistent. No behaviour change (default limit unchanged) |
+
+There is no `create-order` directory in `supabase/functions`. The `create-order` line in
+"Edge Functions and Paystack" above is out of date; skip it.
+
+**4. Apps.** Deploy the storefront and admin from the same revision as the functions. The
+storefront build now fails if `meal_costs`, `cost_kobo`, `min_margin_bps` or
+`meal_plan_pricing_flags` appear in its source or output (`scripts/storefront-cost-boundary.mjs`).
+
+**5. Post-deploy smoke test** (test mode, one clearly labelled acceptance order):
+
+1. Admin → Settings → Meal plan pricing shows the intended values. Meal Plans shows
+   "All N plans meet your pricing rules" (or only accepted warnings).
+2. As a guest, `POST /functions/v1/quote-meal-plan` with `{"mealPlanIds":["<published id>"],"allergies":[]}`
+   returns 200 with `mealsTotalKobo`, `discountKobo`, `subtotalKobo`, `appliedDiscountBps` and
+   `quoteSignature`, and **no** cost, margin or flag field. A body over 8 KiB returns 413.
+3. As a guest, `select=*` on `meal_costs` and `meal_plan_pricing_settings`, and
+   `select=meal_plan_cost_total_kobo` on `orders`, are all denied.
+4. On the storefront, pick a published plan, tick an allergen it contains, and confirm the
+   "Swapped" badges and the new price. Order via WhatsApp and check the message has "Meal swaps
+   for your allergies" and the price lines.
+5. Repeat with Paystack (test mode). The Paystack amount must equal the plan price shown plus
+   delivery × plan days.
+6. In admin, open both orders: the swap lines, "Meal plan price" card and internal margin
+   block appear. The Orders list shows the "Allergy swaps" badge.
+7. Pick an allergy combination the coverage table marks ✗. Checkout must be blocked, with the
+   dietitian's number.
+
+**6. Rollback.**
+- The migrations are additive: do not reverse them. Prefer a forward fix.
+- **Neutralise the pricing rules** by setting the discount to 0% and the minimum margin to 0%
+  (and clearing the minimum price per meal) in Settings. Plans then cost the sum of their meals.
+- **Swaps stay active.** They are a safety feature of the order engine, not a setting.
+- Rolling the apps or functions back to pre-v2 code is **not** supported once the migrations
+  are applied: the new engine requires a `quoteSignature` the old storefront never sends, and the old
+  engine charges the deprecated `meal_plans.price_kobo`, which admins no longer maintain. Roll back all three together to a recorded v2 deployment.
+
 ## Two Vercel projects
 
 Create two independent projects from `Nuede-V2` with the following settings:

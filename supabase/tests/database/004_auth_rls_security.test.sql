@@ -12,14 +12,14 @@ select is(
       and relkind = 'r'
       and relrowsecurity
   ),
-  18,
-  'RLS is enabled on the fifteen Cycle 2 business tables, product_slug_redirects, meal_plans and meal_plan_items'
+  21,
+  'RLS is enabled on the fifteen Cycle 2 business tables, product_slug_redirects, meal_plans, meal_plan_items, payment_refunds, meal_costs and meal_plan_pricing_settings'
 );
 
 select is(
   (select count(*)::integer from pg_policies where schemaname = 'public'),
-  58,
-  'the approved operation-specific RLS policy set exists (including Cycle 19 slug history and fixed meal plans)'
+  65,
+  'the approved operation-specific RLS policy set exists (including Cycle 19 slug history, fixed meal plans, payment refunds and Meal Plan v2 pricing)'
 );
 
 select has_schema('private', 'private helper schema exists');

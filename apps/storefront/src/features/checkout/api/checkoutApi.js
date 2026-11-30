@@ -30,11 +30,14 @@ export async function getCheckoutSettings() {
 }
 
 export class CheckoutApiError extends Error {
-  constructor(message, { code = "ORDER_CREATION_FAILED", order = null, cause } = {}) {
+  constructor(message, { code = "ORDER_CREATION_FAILED", order = null, details = null, cause } = {}) {
     super(message, { cause });
     this.name = "CheckoutApiError";
     this.code = code;
     this.order = order;
+    // Structured recovery data from the server, for example the fresh public
+    // quote in a MEAL_PLAN_QUOTE_CHANGED response (Meal Plan v2).
+    this.details = Array.isArray(details) ? details : null;
   }
 }
 
@@ -56,7 +59,10 @@ const customerErrorMessages = Object.freeze({
   MEAL_PLAN_SOLD_OUT: "This meal plan is sold out right now. Please choose another plan or check back soon.",
   MEAL_PLAN_MEAL_UNAVAILABLE: "One of the meals in this plan is currently unavailable, so the plan can't be ordered right now. Please choose another plan or check back soon.",
   INVALID_START_DATE: "Please choose a start date from tomorrow up to 30 days ahead.",
-  ALLERGY_ACKNOWLEDGEMENT_REQUIRED: `This plan needs your allergy acknowledgement. Please read the allergy guidance and tick the box, or call our dietitian on ${DIETITIAN_PHONE} before ordering.`,
+  ALLERGY_ACKNOWLEDGEMENT_REQUIRED: `This plan needs your acknowledgement about your other allergies. Please read the guidance and tick the box, or call our dietitian on ${DIETITIAN_PHONE} before ordering.`,
+  // Meal Plan v2 (Cycle 10).
+  MEAL_PLAN_QUOTE_CHANGED: "Your plan's meals or price changed. Please review the update and confirm it before ordering.",
+  MEAL_PLAN_NO_SAFE_ALTERNATIVE: `We can't make every meal in this plan safe for your allergies. Please call our dietitian on ${DIETITIAN_PHONE}, or change your answers on the plan page.`,
 });
 
 /** Maps a backend error code to safe customer copy without exposing internals. */
@@ -86,7 +92,7 @@ export async function createWhatsappOrder(contract) {
     // order, so the message avoids encouraging an automatic duplicate retry.
     throw new CheckoutApiError(
       customerErrorMessage(body?.error?.code, "We couldn't confirm whether your order was saved. Please check your connection before trying again."),
-      { code: body?.error?.code, order: body?.order || null, cause: error },
+      { code: body?.error?.code, order: body?.order || null, details: body?.error?.details, cause: error },
     );
   }
   if (!data?.order?.orderId || !data.order.orderReference || !data.order.whatsapp?.url || typeof data.order.whatsapp.message !== "string") {
@@ -102,7 +108,7 @@ export async function initializePaystackCheckout(contract) {
     const body = await functionErrorBody(error);
     throw new CheckoutApiError(
       customerErrorMessage(body?.error?.code, "We couldn't open Paystack. Your payment isn't confirmed yet."),
-      { code: body?.error?.code || "PAYSTACK_INITIALIZATION_FAILED", order: body?.order || null, cause: error },
+      { code: body?.error?.code || "PAYSTACK_INITIALIZATION_FAILED", order: body?.order || null, details: body?.error?.details, cause: error },
     );
   }
   const payment = data?.payment;

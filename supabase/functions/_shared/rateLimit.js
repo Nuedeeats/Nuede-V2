@@ -11,6 +11,9 @@ export const RATE_LIMITS = Object.freeze({
   checkout: Object.freeze({ bucket: "checkout", limit: 20, windowSeconds: 600 }),
   // The payment page polls a few times per visit; 60 per 10 minutes is ample.
   paymentStatus: Object.freeze({ bucket: "payment_status", limit: 60, windowSeconds: 600 }),
+  // quote-meal-plan (Meal Plan v2): the plans page and every allergy change
+  // re-quote, so the budget is wider than checkout's.
+  mealPlanQuote: Object.freeze({ bucket: "meal_plan_quote", limit: 120, windowSeconds: 600 }),
 });
 
 /**

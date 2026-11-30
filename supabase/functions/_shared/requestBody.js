@@ -29,7 +29,7 @@ export async function readRequestText(request, maxBytes = 128 * 1024) {
   }
 }
 
-/** Reads a bounded request body and parses it as JSON. */
-export async function readRequestJson(request) {
-  return JSON.parse(await readRequestText(request));
+/** Reads a bounded request body (default 128 KiB) and parses it as JSON. */
+export async function readRequestJson(request, maxBytes) {
+  return JSON.parse(await readRequestText(request, maxBytes));
 }

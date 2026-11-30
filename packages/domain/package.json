@@ -8,6 +8,8 @@
     "./cart": "./src/cart.js",
     "./catalog": "./src/catalog.js",
     "./meal-plans": "./src/mealPlans.js",
+    "./meal-plan-pricing": "./src/mealPlanPricing.js",
+    "./meal-plan-substitution": "./src/mealPlanSubstitution.js",
     "./nutrition": "./src/nutrition.js",
     "./orders": "./src/orders.js"
   }

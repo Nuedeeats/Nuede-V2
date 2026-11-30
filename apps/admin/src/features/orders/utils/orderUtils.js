@@ -1,5 +1,8 @@
+import { formatBasisPointsPercent, marginBasisPoints, MEAL_PLAN_PRICING_FLAGS } from "@nuede/domain/meal-plan-pricing";
 import { humanizeOrderValue } from "@nuede/domain/orders";
 import { ALLERGEN_KEYS, ALLERGENS, GOALS } from "@nuede/validation/meal-plans";
+
+import { marginLabel, pricingFlagMessages } from "../../meal-plans/utils/mealPlanPricingCopy.js";
 
 const allergenLabels = new Map(ALLERGENS.map(({ key, label }) => [key, label]));
 const goalLabels = new Map(GOALS.map(({ key, label }) => [key, label]));
@@ -78,6 +81,75 @@ export function orderAllergySummary(order) {
 /** Returns the label of a stored customer goal key, or null when none was chosen. */
 export function customerGoalLabel(key) {
   return key ? goalLabels.get(key) || humanizeOrderValue(key) : null;
+}
+
+/** Returns allergen labels in the shared order, keeping unknown keys visible. */
+function allergenLabelList(keys = []) {
+  const present = new Set(Array.isArray(keys) ? keys : []);
+  const known = ALLERGEN_KEYS.filter((key) => present.has(key)).map((key) => allergenLabels.get(key));
+  return [...known, ...[...present].filter((key) => !allergenLabels.has(key))];
+}
+
+/** Reads a stored non-negative integer (bigint may arrive as a digit string), or null. */
+function storedInteger(value) {
+  const number = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(number) && number >= 0 ? number : null;
+}
+
+/**
+ * Meal Plan v2: describes an allergy swap on an order line for the kitchen,
+ * e.g. "Swapped from Creamy Chicken · Dairy". A swap forced by unconfirmed
+ * allergen information names no allergen. Returns null for lines that were
+ * not swapped, including every line of an order placed before v2.
+ */
+export function orderItemSwap(item) {
+  const replacedName = String(item?.replaced_product_name || "").trim();
+  if (!replacedName) return null;
+  const replacedLabel = item.replaced_variant_name ? `${replacedName} (${item.replaced_variant_name})` : replacedName;
+  const allergens = allergenLabelList(item.substitution_allergens);
+  const reason = allergens.length ? allergens.join(", ") : "allergen information not confirmed";
+  return Object.freeze({ replacedLabel, allergens: Object.freeze(allergens), text: `Swapped from ${replacedLabel} · ${reason}` });
+}
+
+/** Returns whether an order list row is a meal-plan order with at least one allergy swap. */
+export function hasAllergySwaps(order) {
+  return order?.order_type === "meal_plan" && (storedInteger(order.meal_plan_substitution_count) ?? 0) > 0;
+}
+
+/**
+ * Meal Plan v2: the stored price breakdown of a meal-plan order (meals total,
+ * plan discount with its %, subtotal, delivery, total) plus the internal cost
+ * total, margin at the customer price and pricing flags. Returns null for cart
+ * orders and for meal-plan orders placed before v2 (no snapshot), so those
+ * render exactly as before. Admin-only.
+ */
+export function orderMealPlanPricing(order) {
+  if (order?.order_type !== "meal_plan") return null;
+  const mealsTotalKobo = storedInteger(order.meal_plan_meals_total_kobo);
+  if (mealsTotalKobo === null) return null;
+  const discountKobo = storedInteger(order.meal_plan_discount_kobo) ?? 0;
+  const discountBps = storedInteger(order.meal_plan_discount_bps_applied) ?? 0;
+  const subtotalKobo = storedInteger(order.subtotal_kobo);
+  const costTotalKobo = storedInteger(order.meal_plan_cost_total_kobo);
+  const flags = MEAL_PLAN_PRICING_FLAGS.filter((flag) => (order.meal_plan_pricing_flags || []).includes(flag));
+  const marginBps = costTotalKobo === null || subtotalKobo === null ? null : marginBasisPoints(subtotalKobo, costTotalKobo);
+  return Object.freeze({
+    mealsTotalKobo,
+    discountKobo,
+    discountBps,
+    discountLabel: formatBasisPointsPercent(discountBps),
+    subtotalKobo,
+    deliveryFeeKobo: storedInteger(order.delivery_fee_kobo),
+    totalKobo: storedInteger(order.total_kobo),
+    substitutionCount: storedInteger(order.meal_plan_substitution_count) ?? 0,
+    internal: Object.freeze({
+      costTotalKobo,
+      marginBps,
+      marginLabel: marginLabel(marginBps, { costKnown: costTotalKobo !== null }),
+      flags: Object.freeze(flags),
+      warnings: pricingFlagMessages(flags, { appliedDiscountBps: discountBps, context: "order" }),
+    }),
+  });
 }
 
 /** Calculates the number of list pages for a total and page size. */

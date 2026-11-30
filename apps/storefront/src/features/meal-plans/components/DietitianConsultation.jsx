@@ -6,8 +6,9 @@ import { DIETITIAN_TEL_HREF } from "../utils/mealPlanModel.js";
 
 /**
  * Renders the dietitian contact prompt. With `allPlansConflict`, it explains
- * that every plan contains a declared allergen and asks the customer to call
- * before ordering; otherwise it offers general plan advice.
+ * that no plan can be made safe for the declared allergens (Meal Plan v2:
+ * every orderable plan has a slot that can't be swapped safely) and asks the
+ * customer to call before ordering; otherwise it offers general plan advice.
  */
 export function DietitianConsultation({ allPlansConflict = false, className = "" }) {
   const titleId = useId();
@@ -23,7 +24,7 @@ export function DietitianConsultation({ allPlansConflict = false, className = ""
           </h2>
           <p className="mt-3 text-sm leading-6 text-brand-950">
             {allPlansConflict
-              ? "Every meal plan available right now contains at least one of the allergens you told us about. Please call our dietitian before ordering, so we can talk through what's safe for you."
+              ? "We can't make any meal plan available right now safe for the allergies you told us about, even with meal swaps. Please call our dietitian before ordering, so we can talk through what's safe for you."
               : "For further consultation on your meal plan, feel free to speak with our dietitian. We’ll be happy to help you choose the plan that best suits your goals and dietary needs."}
           </p>
         </div>

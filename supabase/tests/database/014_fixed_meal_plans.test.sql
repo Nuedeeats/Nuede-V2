@@ -140,9 +140,11 @@ select throws_ok(
 -- ---------------------------------------------------------------------------
 -- Publish guard.
 -- ---------------------------------------------------------------------------
+-- Meal Plan v2 (Cycle 9, 20261130000200): the plan's own price is deprecated
+-- and no longer checked; every scheduled meal must be priced instead (017).
 select throws_ok(
   $$update public.meal_plans set status = 'available' where id = '14300000-0000-4000-8000-000000000001'$$,
-  '23514', 'Set a price before publishing this plan.', 'an unpriced plan cannot be published'
+  '23514', 'Fill every meal before publishing: 3 of 4 filled.', 'an unpriced, incomplete plan is stopped by the schedule rule'
 );
 update public.meal_plans set price_kobo = 2500000 where id = '14300000-0000-4000-8000-000000000001';
 select throws_ok(
@@ -170,10 +172,11 @@ select lives_ok(
   $$update public.meal_plans set status = 'available' where id = '14300000-0000-4000-8000-000000000001'$$,
   'a priced, complete, confirmed plan can be published'
 );
-select throws_ok(
+select lives_ok(
   $$update public.meal_plans set price_kobo = null where id = '14300000-0000-4000-8000-000000000001'$$,
-  '23514', null, 'a published plan keeps its price'
+  'a published plan may drop its deprecated price (Meal Plan v2)'
 );
+update public.meal_plans set price_kobo = 2500000 where id = '14300000-0000-4000-8000-000000000001';
 select throws_ok(
   $$delete from public.meal_plan_items where meal_plan_id = '14300000-0000-4000-8000-000000000001' and day_number = 2 and meal_slot = 'dinner'$$,
   '23514', null, 'a published plan''s meals cannot be removed directly'

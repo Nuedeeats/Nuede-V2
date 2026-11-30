@@ -79,14 +79,16 @@ test("preferences validate goal, unique allergens, other text and acknowledgemen
   assert.equal(allergenListSchema.safeParse([]).success, true);
 });
 
-test("admin plan form requires a price before a plan is shown", () => {
+// Meal Plan v2 (Cycle 11): plans have no admin-set price any more; the price
+// is calculated from the meals, so the form validates without one.
+test("admin plan form validates plan details without a price", () => {
   const form = {
-    name: "Nuede Lean", slug: "nuede-lean", tagline: "", description: "Lean meals.", priceNgn: "",
+    name: "Nuede Lean", slug: "nuede-lean", tagline: "", description: "Lean meals.",
     durationDays: "5", includedSlots: ["breakfast", "lunch", "dinner"], goalKeys: ["lose_weight"], status: "hidden",
   };
   assert.equal(mealPlanAdminFormSchema.parse(form).durationDays, 5);
-  assert.equal(mealPlanAdminFormSchema.safeParse({ ...form, status: "available" }).success, false);
-  assert.equal(mealPlanAdminFormSchema.safeParse({ ...form, status: "available", priceNgn: "45000" }).success, true);
+  assert.equal(mealPlanAdminFormSchema.safeParse({ ...form, status: "available" }).success, true);
+  assert.equal("priceNgn" in mealPlanAdminFormSchema.parse({ ...form, priceNgn: "45000" }), false);
   assert.equal(mealPlanAdminFormSchema.safeParse({ ...form, durationDays: "15" }).success, false);
   assert.equal(mealPlanAdminFormSchema.safeParse({ ...form, durationDays: "0" }).success, false);
   assert.equal(mealPlanAdminFormSchema.safeParse({ ...form, includedSlots: [] }).success, false);

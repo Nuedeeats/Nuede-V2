@@ -7,7 +7,7 @@ const publicProductStatuses = ["available", "sold_out", "price_pending", "unavai
 const menuProductFields = [
   "id", "category_id", "product_type", "name", "slug", "description", "price_kobo",
   "calories", "protein_g", "carbohydrates_g", "fat_g", "image_path", "status",
-  "requires_variant_selection", "default_variant_id", "sort_order", "updated_at", "allergens", "allergens_confirmed",
+  "requires_variant_selection", "default_variant_id", "sort_order", "updated_at", "allergens", "allergens_confirmed", "meal_slots",
   "category:categories!inner(id,name,slug,is_enabled,sort_order)",
   "product_variants!product_variants_product_fk(id,product_id,name,description,price_kobo,calories,protein_g,carbohydrates_g,fat_g,image_path,status,sort_order,updated_at,allergens,allergens_confirmed)",
   "product_addon_assignments(addon_id,sort_order,addon:product_addons!product_addon_assignments_addon_fk(id,name,price_kobo,calories,protein_g,carbohydrates_g,fat_g,is_available,updated_at))",

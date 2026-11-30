@@ -2,11 +2,13 @@ import { supabase, supabaseConfigurationError } from "../../../lib/supabaseClien
 import { getCatalogImageUrl } from "../../menu/api/menuApi.js";
 import { normalizeMealPlanRow, PUBLIC_MEAL_PLAN_STATUSES } from "../utils/mealPlanModel.js";
 
-// Only the customer-facing columns granted to guests. Items carry IDs only;
+// Only the customer-facing columns granted to guests. Meal Plan v2: the old
+// fixed `price_kobo` is deprecated and never read; prices come from the
+// server quote (quote-meal-plan). Items carry IDs only;
 // meal names, prices, nutrition and allergens come from the existing public
 // menu query so there is one catalog cache.
 const mealPlanFields = [
-  "id", "slug", "name", "tagline", "description", "image_path", "price_kobo",
+  "id", "slug", "name", "tagline", "description", "image_path",
   "duration_days", "included_slots", "goal_keys", "status", "sort_order",
   "meal_plan_items(id,day_number,meal_slot,product_id,variant_id)",
 ].join(",");

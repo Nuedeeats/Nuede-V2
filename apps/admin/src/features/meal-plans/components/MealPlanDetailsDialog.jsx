@@ -15,9 +15,11 @@ export function MealPlanDetailsDialog(props) {
 }
 
 /**
- * Edits a plan's name, tagline, description, image, price and goals with the
- * shared admin form schema. The slug is shown read-only; length, slots and
- * status are carried through validation unchanged and are never written here.
+ * Edits a plan's name, tagline, description, image and goals with the shared
+ * admin form schema. There is no price field: Meal Plan v2 calculates the
+ * price from the meals and the pricing settings. The slug is shown read-only;
+ * length, slots and status are carried through validation unchanged and are
+ * never written here.
  */
 function MealPlanDetailsDialogContent({ open, onClose, plan, mutation, onSaved }) {
   const { register, control, handleSubmit, setValue, setError, formState: { errors, isSubmitting } } = useForm({
@@ -50,7 +52,7 @@ function MealPlanDetailsDialogContent({ open, onClose, plan, mutation, onSaved }
     setValue("goalKeys", GOALS.map((goal) => goal.key).filter((goal) => next.includes(goal)), { shouldDirty: true, shouldValidate: true });
   };
 
-  return <Dialog open={open} onClose={() => { if (!busy) onClose(); }} title={`Edit ${plan.name} details`} description="The price is the fixed amount customers pay for the whole plan, independent of the meal prices. Length and meal slots are set in Edit meals." footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" form="meal-plan-details-form" busy={busy}>Save details</Button></>}>
+  return <Dialog open={open} onClose={() => { if (!busy) onClose(); }} title={`Edit ${plan.name} details`} description="The plan's price is calculated from its meals' prices and your meal plan pricing settings (Settings → Meal plan pricing), so there is no price to enter here. Length and meal slots are set in Edit meals." footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" form="meal-plan-details-form" busy={busy}>Save details</Button></>}>
     <form id="meal-plan-details-form" className="grid gap-5" onSubmit={submit} noValidate>
       <div className="grid gap-5 sm:grid-cols-2">
         <TextInput label="Plan name" required autoComplete="off" error={errors.name?.message} {...register("name")} />
@@ -59,7 +61,6 @@ function MealPlanDetailsDialogContent({ open, onClose, plan, mutation, onSaved }
       <TextInput label="Tagline" help="One short line shown on the plan card. 120 characters or fewer." error={errors.tagline?.message} {...register("tagline")} />
       <TextArea label="Description" help="1,000 characters or fewer." error={errors.description?.message} {...register("description")} />
       <section className="rounded-card border border-line p-4"><CatalogImageField label="Plan image" currentPath={plan.image_path} file={imageFile} onFileChange={setImageFile} removeImage={removeImage} onRemoveImageChange={setRemoveImage} disabled={busy} /></section>
-      <TextInput label="Plan price (NGN)" inputMode="decimal" placeholder="45000" help={plan.status === "hidden" ? "Required before publishing. Stored as integer kobo." : "Customers can see this plan, so it must keep a price."} error={errors.priceNgn?.message} {...register("priceNgn")} />
       <fieldset className="grid gap-2 rounded-card border border-line p-4" disabled={busy}>
         <legend className="px-1 font-semibold text-brand-950">Goals this plan suits</legend>
         <p className="text-sm text-muted">The quiz recommends this plan to customers who pick one of these goals.</p>

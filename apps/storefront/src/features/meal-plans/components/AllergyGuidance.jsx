@@ -2,13 +2,14 @@ import { DIETITIAN_PHONE } from "@nuede/validation/meal-plans";
 import { AlertTriangle } from "lucide-react";
 import { useId } from "react";
 
-import { DIETITIAN_TEL_HREF, joinLabels } from "../utils/mealPlanModel.js";
+import { DIETITIAN_TEL_HREF } from "../utils/mealPlanModel.js";
 
 /**
  * Renders the required allergy guidance for one plan when `guidance.required`
- * (see `getAllergyGuidance`), or nothing. It names the conflicting allergens
- * and/or explains that "other" allergies can't be checked, gives the
- * dietitian's number, and requires an acknowledgement tick. The server
+ * (see `getAllergyGuidance`), or nothing. Meal Plan v2: it is shown only for
+ * "other allergies" free text, which can't be checked automatically (A9);
+ * selected allergens are swapped out instead and never need a tick. It gives
+ * the dietitian's number and requires an acknowledgement tick. The server
  * refuses the order without that tick (ALLERGY_ACKNOWLEDGEMENT_REQUIRED).
  */
 export function AllergyGuidance({ guidance, planName, acknowledged, onAcknowledgedChange, error = "", checkboxId, headingLevel = 2 }) {
@@ -23,12 +24,7 @@ export function AllergyGuidance({ guidance, planName, acknowledged, onAcknowledg
         <AlertTriangle className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
         <div className="min-w-0 space-y-3 text-sm leading-6 text-brand-950">
           <Heading id={titleId} className="font-semibold text-danger">Allergy guidance</Heading>
-          {guidance.conflictLabels.length ? (
-            <p><strong>{planName} contains {joinLabels(guidance.conflictLabels)}</strong>, which you told us you're allergic to. Plans are fixed, so these meals can't be swapped.</p>
-          ) : null}
-          {guidance.otherAllergies ? (
-            <p>You also told us about other allergies (“{guidance.otherAllergies}”). Nuede can't automatically check these against this plan's meals.</p>
-          ) : null}
+          <p>You told us about other allergies (“{guidance.otherAllergies}”). Nuede can't automatically check these against this plan's meals, so we can't swap them out for you.</p>
           <p>Before ordering, please speak with our dietitian on <a className="font-semibold text-brand-700 underline underline-offset-4" href={DIETITIAN_TEL_HREF}>{DIETITIAN_PHONE}</a>. We'll show your allergies to our kitchen on this order.</p>
           <div className="flex items-start gap-3 rounded-control bg-surface p-3">
             <input

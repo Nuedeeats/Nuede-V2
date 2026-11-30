@@ -1,6 +1,7 @@
 import { ALLERGENS, OTHER_ALLERGIES_MAX_LENGTH } from "@nuede/validation/meal-plans";
 
 import { TextInput } from "../../../components/ui/FormControls.jsx";
+import { allergyFieldsHelp } from "../config/mealPlanCopy.js";
 import { setDraftNone, setDraftOther, toggleDraftAllergen } from "../utils/allergyDraft.js";
 
 /** Renders one 44px checkbox card with a visible label. */
@@ -19,12 +20,15 @@ function AllergyOption({ id, checked, onChange, children }) {
  * field. Fully controlled: `value` is allergy form state from `allergyDraft.js`
  * and every change is reported through `onChange`. Pass `labelledBy` when a
  * visible heading already names the group; otherwise `legend` is shown.
+ * `note` (optional) is shown under the help text, for example the kitchen
+ * cross-contact note on the plan page.
  */
-export function AllergyFields({ idPrefix, value, onChange, legend = "Do you have any food allergies?", labelledBy, compact = false }) {
+export function AllergyFields({ idPrefix, value, onChange, legend = "Do you have any food allergies?", labelledBy, compact = false, note = "" }) {
   return (
-    <fieldset aria-labelledby={labelledBy} aria-describedby={`${idPrefix}-help`}>
+    <fieldset aria-labelledby={labelledBy} aria-describedby={note ? `${idPrefix}-help ${idPrefix}-note` : `${idPrefix}-help`}>
       {labelledBy ? null : <legend className="font-semibold text-brand-950">{legend}</legend>}
-      <p id={`${idPrefix}-help`} className="mt-1 text-sm leading-6 text-muted">Tick every allergy that applies. We'll warn you about any plan that contains them.</p>
+      <p id={`${idPrefix}-help`} className="mt-1 text-sm leading-6 text-muted">{allergyFieldsHelp}</p>
+      {note ? <p id={`${idPrefix}-note`} className="mt-2 rounded-control bg-amber-50 p-3 text-xs leading-5 text-brand-950">{note}</p> : null}
       <div className={`mt-3 grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>
         <AllergyOption id={`${idPrefix}-none`} checked={value.none} onChange={(checked) => onChange(setDraftNone(value, checked))}>No allergies</AllergyOption>
         {ALLERGENS.map(({ key, label }) => (

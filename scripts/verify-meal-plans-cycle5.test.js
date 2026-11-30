@@ -113,15 +113,17 @@ function memoryStorage(initial = {}) {
   };
 }
 
+// Meal Plan v2 (Cycle 10): selections are version 2 and carry the confirmed
+// quote signature; version 1 selections are migrated (see Cycle 10 tests).
 const validSelection = Object.freeze({
-  version: 1, mealPlanId: IDS.lean, startDate: "2026-12-03", goal: "lose_weight", allergies: ["egg"], otherAllergies: "", allergyAcknowledged: true,
+  version: 2, mealPlanId: IDS.lean, startDate: "2026-12-03", goal: "lose_weight", allergies: ["egg"], otherAllergies: "", allergyAcknowledged: true, quoteSignature: null,
 });
 
 test("selection storage keeps only valid, versioned selections under the agreed key", () => {
   assert.equal(MEAL_PLAN_SELECTION_STORAGE_KEY, "nuede:v2:meal-plan-selection");
   assert.deepEqual({ ...normalizeMealPlanSelection(validSelection), allergies: [...normalizeMealPlanSelection(validSelection).allergies] }, validSelection);
   for (const invalid of [
-    null, "text", { ...validSelection, version: 2 }, { ...validSelection, mealPlanId: "nope" }, { ...validSelection, startDate: "2026-02-30" },
+    null, "text", { ...validSelection, version: 3 }, { ...validSelection, mealPlanId: "nope" }, { ...validSelection, startDate: "2026-02-30" },
     { ...validSelection, allergies: ["egg", "egg"] }, { ...validSelection, allergies: ["mustard"] }, { ...validSelection, goal: "bulk" },
     { ...validSelection, otherAllergies: "x".repeat(301) }, { ...validSelection, priceKobo: 1 }, { ...validSelection, days: [] },
   ]) {
@@ -196,7 +198,7 @@ test("plans normalize in slot order and derive allergens, nutrition and orderabi
   const normalized = normalizeMealPlanRow(planRow());
   assert.deepEqual(normalized.includedSlots, ["breakfast", "lunch"]);
   assert.deepEqual(normalized.items.map((item) => `${item.dayNumber}:${item.mealSlot}`), ["1:breakfast", "1:lunch", "2:breakfast", "2:lunch"]);
-  assert.equal(normalized.priceKobo, 2000000);
+  assert.equal("priceKobo" in normalized, false, "Meal Plan v2: the deprecated fixed price is never read");
   const plan = hydrated();
   // Product allergens plus the named option's allergens (Cycle 2 definition).
   assert.deepEqual([...plan.allergens], ["egg", "fish", "gluten", "soy"]);
@@ -234,7 +236,7 @@ test("unavailable meals, incomplete schedules and sold-out plans are not orderab
   const soldOut = hydrated({ status: "sold_out" });
   assert.equal(soldOut.availability, "sold_out");
   assert.equal(soldOut.isOrderable, false);
-  assert.equal(hydrated({ price_kobo: null }).isOrderable, false);
+  assert.equal(hydrated({ price_kobo: null }).isOrderable, true, "Meal Plan v2: a plan needs no fixed price");
   assert.deepEqual(hydrateMealPlans([normalizeMealPlanRow(planRow({ status: "hidden" }))], menu()), [], "hidden plans are never shown");
 });
 
@@ -265,12 +267,11 @@ test("the recommendation never picks a conflicting plan and explains its match",
   assert.match(recommendForAnswers([build], { goal: "build_muscle", allergies: [], otherAllergies: "kiwi" }).reason, /can't automatically check your other allergies/);
 });
 
-test("allergy guidance is required by conflicts or by other allergies alone", () => {
+test("allergy guidance is required by other allergies alone (Meal Plan v2: selected allergens are swapped)", () => {
   const plan = hydrated();
-  assert.deepEqual({ ...getAllergyGuidance(plan, { allergies: ["dairy"], otherAllergies: "" }), conflicts: [] }, { conflicts: [], conflictLabels: [], otherAllergies: "", required: false });
+  assert.deepEqual({ ...getAllergyGuidance(plan, { allergies: ["dairy"], otherAllergies: "" }) }, { otherAllergies: "", required: false });
   const conflict = getAllergyGuidance(plan, { allergies: ["fish", "egg"] });
-  assert.deepEqual(conflict.conflictLabels, ["Eggs", "Fish"]);
-  assert.equal(conflict.required, true);
+  assert.equal(conflict.required, false, "a selected allergen in the plan is swapped, never acknowledged");
   const other = getAllergyGuidance(plan, { allergies: [], otherAllergies: "  kiwi  " });
   assert.equal(other.required, true);
   assert.equal(other.otherAllergies, "kiwi");
@@ -285,12 +286,12 @@ test("meal-plan checkout readiness blocks each problem and says how to fix it", 
   assert.deepEqual(codes(ready, null), [MEAL_PLAN_ISSUE.planUnavailable]);
   assert.deepEqual(codes(ready, hydrated({ status: "sold_out" })), [MEAL_PLAN_ISSUE.planSoldOut]);
   assert.deepEqual(codes(ready, hydrated({}, menu().filter((item) => item.id !== IDS.rice))), [MEAL_PLAN_ISSUE.mealUnavailable]);
-  assert.deepEqual(codes(ready, hydrated({ price_kobo: null })), [MEAL_PLAN_ISSUE.planUnavailable]);
+  assert.deepEqual(codes(ready, hydrated({ price_kobo: null })), [], "Meal Plan v2: no fixed price is needed");
   const expired = getMealPlanCheckoutIssues({ selection: { ...ready, startDate: "2026-12-01" }, plan, range: RANGE });
   assert.deepEqual(expired.map((issue) => [issue.code, issue.fix]), [[MEAL_PLAN_ISSUE.startDate, "date"]]);
   assert.match(expired[0].message, /Wed 2 Dec to Thu 31 Dec/);
   assert.deepEqual(codes({ ...ready, startDate: "2027-01-01" }), [MEAL_PLAN_ISSUE.startDate]);
-  assert.deepEqual(codes({ ...ready, allergies: ["egg"] }), [MEAL_PLAN_ISSUE.acknowledgement]);
+  assert.deepEqual(codes({ ...ready, allergies: ["egg"] }), [], "Meal Plan v2: selected allergens need no tick");
   assert.deepEqual(codes({ ...ready, otherAllergies: "kiwi" }), [MEAL_PLAN_ISSUE.acknowledgement], "other allergies alone need the tick");
   assert.deepEqual(codes({ ...ready, allergies: ["egg"], allergyAcknowledged: true }), []);
   assert.equal(isStartDateInRange("2026-12-02", RANGE), true);
@@ -304,8 +305,10 @@ test("the meal-plan submission sends only the plan, date and answers (Cycle 3 co
   const contract = buildCheckoutSubmission({
     source: "meal-plan", customer, deliveryZoneId: "73000000-0000-4000-8000-000000000001", paymentMethod: "whatsapp",
     cartItems: [{ productId: IDS.rice, variantId: null, addonIds: [], quantity: 1 }], mealPlanId: selection.mealPlanId, startDate: selection.startDate, preferences: selectionPreferences(selection),
+    // Meal Plan v2 (Cycle 9): the signature of the server quote the customer saw.
+    quoteSignature: "0a1b2c3d",
   });
-  assert.deepEqual(Object.keys(contract).sort(), ["customer", "deliveryZoneId", "mealPlanId", "orderType", "paymentMethod", "preferences", "startDate"]);
+  assert.deepEqual(Object.keys(contract).sort(), ["customer", "deliveryZoneId", "mealPlanId", "orderType", "paymentMethod", "preferences", "quoteSignature", "startDate"]);
   assert.deepEqual(contract.preferences, { goal: "lose_weight", allergies: ["egg"], otherAllergies: "kiwi", allergyAcknowledged: true });
   assert.equal(checkoutSubmissionSchema.safeParse({ ...contract, priceKobo: 1 }).success, false);
   assert.equal(checkoutSubmissionSchema.safeParse({ ...contract, days: [] }).success, false);
@@ -329,10 +332,9 @@ test("plan pages have metadata, Product/Offer data and sitemap entries; zero pla
   assert.equal(createSeoMetadata("/meal-plans/unknown", [], [plan]).robots, "noindex,follow");
   const schema = mealPlanSchema(plan);
   assert.equal(schema["@type"], "Product");
-  assert.equal(schema.offers.price, "20000");
-  assert.match(schema.offers.availability, /InStock$/);
-  assert.match(mealPlanSchema({ ...plan, status: "sold_out" }).offers.availability, /OutOfStock$/);
-  assert.equal(mealPlanSchema({ ...plan, priceKobo: null }), null);
+  // Meal Plan v2: plans have no fixed price, so no Offer price is published.
+  assert.equal(schema.offers, undefined);
+  assert.equal(mealPlanSchema({ ...plan, status: "sold_out" })["@type"], "Product");
   assert.equal(isIndexableMealPlan({ ...plan, status: "hidden" }), false);
   const sitemap = createSitemap({ siteUrl: "https://nuede.test", staticPaths: ["/", "/meal-plans"], products: [], mealPlans: [plan, { ...plan, slug: "secret", status: "hidden" }] });
   assert.match(sitemap, /https:\/\/nuede\.test\/meal-plans\/nuede-lean/);
@@ -375,7 +377,8 @@ test("the quiz, recommendation and guidance meet the spec's interaction rules", 
   assert.match(page, /const showAllPlans = showResult \|\| skipped;/);
   assert.match(page, /\{showAllPlans \? <section id="all-plans"/, "the plan list waits for the quiz to be answered or skipped");
   const recommendation = await read("apps/storefront/src/features/meal-plans/components/PlanRecommendation.jsx");
-  assert.match(recommendation, /result\.allPlansConflict \? <DietitianConsultation allPlansConflict/);
+  assert.match(recommendation, /dietitian \? <DietitianConsultation allPlansConflict/);
+  assert.match(recommendation, /const dietitian = needsDietitian\(result\);/);
   const guidance = await read("apps/storefront/src/features/meal-plans/components/AllergyGuidance.jsx");
   assert.match(guidance, /if \(!guidance\?\.required\) return null;/);
   assert.match(guidance, /DIETITIAN_PHONE/);
@@ -394,7 +397,7 @@ test("checkout shows plan price, allergies with a Change link and a collapsible 
   assert.match(section, /<StartDateField/);
   assert.match(section, /<AllergyGuidance/);
   const page = await read("apps/storefront/src/pages/CheckoutPage.jsx");
-  assert.match(page, /const subtotalKobo = isMealPlan \? selectedPlan\?\.priceKobo \?\? null :/);
+  assert.match(page, /const subtotalKobo = isMealPlan \? quote\?\.subtotalKobo \?\? null :/, "Meal Plan v2: the quote's plan price");
   assert.match(page, /useMealPlans\(\{ enabled: isMealPlan \}\)/);
   assert.match(page, /dataset\.orderSubmissionLocked/);
 });

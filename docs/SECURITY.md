@@ -1,5 +1,23 @@
 # Security rules
 
+## Meal Plan v2 boundary (Cycle 12 review)
+
+- **Cost and margin data are admin/server-only.**
+  - `meal_costs` and `meal_plan_pricing_settings` have RLS, no guest privileges and no Realtime.
+  - The order pricing-snapshot and swap columns live on `orders`/`order_items`, which guests cannot read.
+  - `toPublicQuote` copies an explicit allowlist, so the quote never carries costs, margins or flags.
+  - Order responses and the WhatsApp message carry only the meals total, discount, plan price and swaps.
+  - Evidence: `scripts/verify-meal-plans-cycle12.test.js` (replayed migration chain; quote, WhatsApp and Paystack response scans).
+- **Build gate.** `scripts/storefront-cost-boundary.mjs` fails `npm run test:secrets` and the storefront build if `meal_costs`, `cost_kobo`, `min_margin_bps` or `meal_plan_pricing_flags` appear in storefront source or build output, including the prerendered catalog data.
+- **`quote-meal-plan`** is anonymous by design. In order, it:
+  - rate-limits first (`meal_plan_quote` bucket, 120 per visitor per 10 minutes);
+  - caps the body at 8 KiB (413);
+  - validates strictly (`{ mealPlanIds: uuid[1..10], allergies: allergenKey[] }`; anything else is 400).
+
+  It is read-only and logs only `{ code, stage }`, never the body or the allergies.
+- **Order path.** Prices, swaps and margins are recomputed on the server, and a stale browser quote gets a 409. Selected allergens are never kept on an acknowledgement, and an unresolvable slot rejects the order. A defensive re-check and `create_order_atomic`'s structural checks enforce the safety invariant independently of the engine.
+- **Not verified.** The real Supabase RLS suite (`test:security:cycle3`, now extended with the v2 checks), pgTAP `016`–`018`, and hosted probes have not been run: no Docker or hosted access was available.
+
 ## Public-view advisor follow-up
 
 `20260904000400_use_invoker_public_views.sql` replaces owner-privileged view execution with invoker security, narrow anonymous column grants and anonymous-only published/singleton SELECT policies. Private metadata and existing authenticated admin policies remain protected. Direct guest reads of approved public columns are permitted; wildcard/private-column reads are denied. Guest-view contracts and privilege boundaries pass embedded PostgreSQL tests. Hosted application/advisor rescan remains outstanding. See [exact fix and evidence](PUBLIC-VIEW-SECURITY.md); this supersedes the historical definer-view design below.

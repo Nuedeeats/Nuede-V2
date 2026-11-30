@@ -17,6 +17,14 @@ export function persistenceItems(items) {
     scheduled_for: item.scheduled_for,
     meal_slot: item.meal_slot,
     addons: item.addons,
+    // Meal Plan v2 swap fields exist only on meal-plan lines; cart payloads are unchanged.
+    ...("substitution_allergens" in item ? {
+      replaced_product_id: item.replaced_product_id,
+      replaced_variant_id: item.replaced_variant_id,
+      replaced_product_name: item.replaced_product_name,
+      replaced_variant_name: item.replaced_variant_name,
+      substitution_allergens: item.substitution_allergens,
+    } : {}),
   }));
 }
 

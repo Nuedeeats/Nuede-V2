@@ -1,5 +1,38 @@
 # Nuede V2 architecture
 
+## Meal Plan v2: shared engine and quote flow (Cycles 6–12)
+
+Fixed, admin-built plans remain (D1). What changes is that every plan is personalised for the customer's selected allergens and priced from its meals. One pure engine decides both, and the server's run of it is the only one that counts.
+
+**Shared domain engine** (`packages/domain`, pure, deterministic, no I/O):
+
+- `@nuede/domain/meal-plan-substitution`: `substitutePlanMeals({ items, catalog, allergies })` keeps safe, confirmed meals and swaps the others (same-meal option first, then a slot-tagged meal ranked per A1). A slot with no safe swap goes in `unresolved`.
+- `@nuede/domain/meal-plan-pricing`:
+  - `priceMealPlan({ items, catalog, costs, settings })` works in BigInt throughout. It computes meals total → discount (A3 rounding) → minimum price per meal → margin floor (A4–A7) → flags.
+  - `mealPlanQuoteSignature` is an FNV-1a hash of the plan, the resolved meals and the subtotal.
+- Both modules import only siblings and `packages/validation` by relative path, so the browser, the admin and the Deno Edge Functions run the same code (D5).
+
+**Flow:**
+
+```text
+browser preview ──► server quote ──► checkout recompute ──► create_order_atomic
+(storefront, no costs)  (quote-meal-plan)   (create-whatsapp-order /     (structural checks,
+ substitutePlanMeals     loadMealPlanQuote-  initialize-paystack)          swap allergens ⊆
+ only; never prices)     Context → engines → resolveFixedMealPlan:         declared)
+                         toPublicQuote        same quote → 422 if
+                         (allowlisted keys,   unresolved → defensive
+                         signature)           re-check → signature
+                                              ≠ request → 409 with
+                                              fresh public quote
+```
+
+1. **Browser preview.** `features/meal-plans/utils/mealPlanCatalog.js` maps the cached public menu to the engine's catalog and runs `substitutePlanMeals` instantly, for badges and recommendations. It has no costs or rules, so it never shows a price of its own.
+2. **Server quote.** `quote-meal-plan` loads plans, schedules, every available meal, the scheduled meals, options, `meal_costs` and the pricing settings in a fixed 7 queries (`_shared/order/mealPlanQuote.js`, the only Edge code that reads cost data). It runs the engines and returns `toPublicQuote`: meals total, discount, subtotal, applied bps, swaps, unresolved slots and the signature, but **no** costs, margins or flags. The storefront shows only these numbers and stores the signature it showed.
+3. **Checkout recompute.** The order engine reloads everything, re-runs the same quote, rejects unresolved slots (422 `MEAL_PLAN_NO_SAFE_ALTERNATIVE`), and re-derives each meal's allergens independently (`assertResolvedPlanSafe`). It then compares signatures: a mismatch returns 409 `MEAL_PLAN_QUOTE_CHANGED` with the fresh public quote for the customer to reconfirm. Swapped meals pass the normal per-meal catalog checks, and the snapshot persists the price and swap columns.
+4. **Admin.** `mealPlanAdminModel.js` runs the same engines on admin-readable rows (including costs) for the pricing preview, the coverage matrix and the allergy check. Tests require it to agree with the server quote.
+
+**Boundaries.** Cost prices and pricing settings are RLS-protected admin tables with no guest privileges and no Realtime. The storefront build fails if their column names appear in its source or output. Delivery stays zone fee × plan days (D4). Cart orders are unchanged.
+
 ## Fixed meal plans (approved 2 November 2026)
 
 The client approved fixed meal plans on 2 November 2026. Five admin-managed plans, recommended from a customer's goal and declared allergies, replace the Cycle 10 customer-built planner. This is an approved change to the frozen planner decision; [MEAL-PLANS.md](MEAL-PLANS.md) defines the five delivery cycles.

@@ -11,6 +11,8 @@
     "./customization": "./src/customization.js",
     "./order-limits": "./src/orderLimits.js",
     "./meal-plans": "./src/mealPlans.js",
+    "./meal-plan-pricing": "./src/mealPlanPricing.js",
+    "./meal-plan-quote": "./src/mealPlanQuote.js",
     "./dates": "./src/dates.js",
     "./saved-meals": "./src/savedMeals.js"
   },

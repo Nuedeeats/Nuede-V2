@@ -49,7 +49,6 @@ export const MEAL_PLAN_MAX_DAYS = 14;
 export const OTHER_ALLERGIES_MAX_LENGTH = 300;
 export const DIETITIAN_PHONE = "+234 907 601 0745";
 
-const moneyPattern = /^\d+(\.\d{1,2})?$/;
 // Same format as products.slug and meal_plans_slug_format. Not imported from
 // catalog.js because catalog.js imports this module's allergen schema.
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -68,6 +67,11 @@ export const mealSlotKeySchema = z.enum(MEAL_SLOT_KEYS, { message: "Choose break
 
 export const allergenListSchema = z.array(allergenKeySchema).max(ALLERGEN_KEYS.length)
   .superRefine((values, context) => rejectDuplicates(values, context, "Each allergen can be selected once."));
+
+// The slots a meal may be swapped into (products.meal_slots, Meal Plan v2).
+// Empty means the meal is never used as a replacement.
+export const mealSlotListSchema = z.array(mealSlotKeySchema).max(MEAL_SLOT_KEYS.length)
+  .superRefine((values, context) => rejectDuplicates(values, context, "Each meal slot can be selected once."));
 
 export const otherAllergiesSchema = z.string().trim()
   .max(OTHER_ALLERGIES_MAX_LENGTH, `Use ${OTHER_ALLERGIES_MAX_LENGTH} characters or fewer.`);
@@ -95,25 +99,20 @@ export const mealPlanDurationSchema = z.coerce.number().int("Use a whole number 
 export const mealPlanSlugSchema = z.string().trim().min(1, "Enter a URL slug.").max(120, "Use 120 characters or fewer.")
   .refine((value) => slugPattern.test(value), "Use lowercase letters, numbers, and single hyphens only.");
 
+// Meal Plan v2 (Cycle 11): a plan has no fixed price. Its price is calculated
+// from its meals and the meal-plan pricing settings, so the form has no price
+// field; the deprecated meal_plans.price_kobo column is never written. The
+// database publish guard requires a full schedule, a price on every scheduled
+// meal and confirmed allergens.
 export const mealPlanAdminFormSchema = z.object({
   name: z.string().trim().min(1, "Enter a plan name.").max(120, "Use 120 characters or fewer."),
   slug: mealPlanSlugSchema,
   tagline: z.string().trim().max(120, "Use 120 characters or fewer."),
   description: z.string().trim().max(1_000, "Use 1,000 characters or fewer."),
-  priceNgn: z.string().trim().refine(
-    (value) => value === "" || moneyPattern.test(value),
-    "Enter a non-negative NGN amount with no more than two decimal places.",
-  ),
   durationDays: mealPlanDurationSchema,
   includedSlots: includedSlotsSchema,
   goalKeys: goalKeyListSchema,
   status: z.enum(MEAL_PLAN_STATUSES),
-}).superRefine((values, context) => {
-  // Mirrors meal_plans_visible_price_required: customers never see an
-  // unpriced plan. Schedule completeness is checked by the database guard.
-  if (values.status !== "hidden" && values.priceNgn === "") {
-    context.addIssue({ code: "custom", path: ["priceNgn"], message: "Set a price before showing this plan." });
-  }
 });
 
 export const mealPlanScheduleItemSchema = z.object({
@@ -147,7 +146,10 @@ export const mealPlanScheduleSchema = z.object({
 });
 
 // The storefront's saved plan choice and quiz answers (browser storage only).
-// Validated on every read because browser storage is untrusted.
+// Validated on every read because browser storage is untrusted. This is
+// version 1 (before Meal Plan v2). The storefront now writes version 2
+// (`mealPlanSelectionStorageV2Schema` in mealPlanQuote.js, which adds the
+// quote signature) and reads version 1 only to migrate it.
 export const mealPlanSelectionStorageSchema = z.object({
   version: z.literal(1),
   mealPlanId: uuidSchema.nullable(),

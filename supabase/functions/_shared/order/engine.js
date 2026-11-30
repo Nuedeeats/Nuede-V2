@@ -9,7 +9,9 @@ import { buildOrderSnapshot } from "./snapshots.js";
 /**
  * Runs the authoritative order pipeline from untrusted checkout input to persistence.
  * Cart orders flatten their submitted selections; meal-plan orders load the
- * fixed plan's meals, price and allergens from the database instead.
+ * fixed plan from the database and recompute its allergen swaps and price
+ * with the shared quote (Meal Plan v2). Swapped meals then pass the same
+ * per-meal availability checks as originals.
  * Dependencies are injectable so each trust-boundary stage can be tested in isolation.
  */
 export async function createAuthoritativeOrder(candidate, client, dependencies = {}) {

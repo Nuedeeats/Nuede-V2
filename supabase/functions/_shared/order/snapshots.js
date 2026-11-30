@@ -31,7 +31,7 @@ function mealPlanColumns(mealPlan) {
       allergy_acknowledged: false,
     };
   }
-  const { plan, preferences } = mealPlan;
+  const { plan, preferences, pricing } = mealPlan;
   return {
     meal_plan_start_date: plan.startDate,
     meal_plan_end_date: plan.endDate,
@@ -41,13 +41,32 @@ function mealPlanColumns(mealPlan) {
     customer_allergies: [...preferences.allergies],
     customer_allergies_other: preferences.otherAllergies,
     allergy_acknowledged: preferences.allergyAcknowledged,
+    // Meal Plan v2 pricing snapshot. Cost total and flags are admin-only:
+    // they are persisted for the admin app and never put in a response.
+    meal_plan_meals_total_kobo: pricing.mealsTotalKobo,
+    meal_plan_discount_kobo: pricing.discountKobo,
+    meal_plan_discount_bps_applied: pricing.appliedDiscountBps,
+    meal_plan_cost_total_kobo: pricing.costTotalKobo,
+    meal_plan_pricing_flags: [...pricing.flags],
+    meal_plan_substitution_count: pricing.substitutionCount,
   };
 }
 
-/** Returns the non-persisted plan summary the response and WhatsApp message use. */
-function mealPlanSummary(mealPlan) {
+/** Returns the swap columns for a meal-plan line (empty when the meal was not swapped). */
+function substitutionColumns(substitution) {
+  return {
+    replaced_product_id: substitution?.productId ?? null,
+    replaced_variant_id: substitution?.variantId ?? null,
+    replaced_product_name: substitution?.productName ?? null,
+    replaced_variant_name: substitution?.variantName ?? null,
+    substitution_allergens: substitution ? [...substitution.allergens] : [],
+  };
+}
+
+/** Returns the non-persisted plan summary the response and WhatsApp message use. Never costs or flags. */
+function mealPlanSummary(mealPlan, items) {
   if (!mealPlan) return null;
-  const { plan, preferences, allergy } = mealPlan;
+  const { plan, preferences, allergy, pricing } = mealPlan;
   return {
     id: plan.id,
     name: plan.name,
@@ -56,6 +75,25 @@ function mealPlanSummary(mealPlan) {
     startDate: plan.startDate,
     endDate: plan.endDate,
     goal: preferences.goal,
+    mealsTotalKobo: pricing.mealsTotalKobo,
+    discountKobo: pricing.discountKobo,
+    subtotalKobo: pricing.subtotalKobo,
+    appliedDiscountBps: pricing.appliedDiscountBps,
+    substitutions: items.filter((item) => item.replaced_product_name !== null && item.replaced_product_name !== undefined).map((item) => ({
+      scheduledFor: item.scheduled_for,
+      mealSlot: item.meal_slot,
+      productId: item.product_id,
+      variantId: item.variant_id,
+      productName: item.product_name,
+      variantName: item.variant_name,
+      replaced: {
+        productId: item.replaced_product_id,
+        variantId: item.replaced_variant_id,
+        productName: item.replaced_product_name,
+        variantName: item.replaced_variant_name,
+      },
+      allergens: [...item.substitution_allergens],
+    })),
     allergies: {
       declared: [...preferences.allergies],
       other: preferences.otherAllergies,
@@ -68,8 +106,10 @@ function mealPlanSummary(mealPlan) {
 /**
  * Builds the immutable order header and item snapshots from validated live rows.
  * For a fixed meal plan (`mealPlan` from `loadFixedMealPlan`) the subtotal is
- * the plan's own price, not the sum of its meals, so bundle discounts hold,
- * and delivery is the zone fee multiplied by the plan's number of days.
+ * the server-computed plan price (Meal Plan v2: the sum of the possibly
+ * swapped meals minus the meal-plan discount, after margin rules), every line
+ * keeps its own meal price, and delivery is the zone fee multiplied by the
+ * plan's number of days.
  */
 export function buildOrderSnapshot(request, validated, mealPlan = null) {
   // Names, prices, nutrition, and delivery details are copied at purchase time.
@@ -91,16 +131,31 @@ export function buildOrderSnapshot(request, validated, mealPlan = null) {
       scheduled_for: item.scheduledFor,
       meal_slot: item.mealSlot,
       addons: item.addons.map(addonSnapshot),
+      // Cart lines carry no swap keys at all, so their payload is unchanged.
+      ...(mealPlan ? substitutionColumns(item.substitution) : {}),
       calculatedNutrition: nutrition,
     };
   });
 
-  // Plan meal lines keep each meal's own price for history, but the customer
-  // pays the plan's fixed price. A basket is delivered once, so it pays one
+  if (mealPlan) {
+    // The quote was priced from one read of the catalog and the lines from a
+    // second; a price edited between the two reads must not be charged
+    // inconsistently. Rare, and a retry reads consistent data.
+    const linesTotal = addKobo(items.map((item) => item.unit_base_price_kobo));
+    if (linesTotal !== mealPlan.pricing.mealsTotalKobo) {
+      throw new OrderError("ORDER_CREATION_FAILED", "The meal plan's prices changed while your order was being checked. Please try again.", {
+        status: 500,
+        stage: "pricing",
+      });
+    }
+  }
+
+  // Plan meal lines keep each meal's own price for history; the customer pays
+  // the server-computed plan price. A basket is delivered once, so it pays one
   // zone fee; a meal plan is delivered every day, so it pays the zone fee for
   // each day of the plan (assumption A12).
   const subtotalKobo = mealPlan
-    ? addKobo([mealPlan.plan.priceKobo])
+    ? addKobo([mealPlan.pricing.subtotalKobo])
     : addKobo(items.map((item) => item.line_total_kobo));
   const deliveryFeeKobo = mealPlan
     ? multiplyKobo(validated.deliveryZone.feeKobo, mealPlan.plan.durationDays)
@@ -138,6 +193,6 @@ export function buildOrderSnapshot(request, validated, mealPlan = null) {
     },
     items,
     nutrition,
-    mealPlan: mealPlanSummary(mealPlan),
+    mealPlan: mealPlanSummary(mealPlan, items),
   };
 }

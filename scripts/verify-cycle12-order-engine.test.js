@@ -9,6 +9,7 @@ import { loadOrderContext, validateOrderContext } from "../supabase/functions/_s
 import { createAuthoritativeOrder } from "../supabase/functions/_shared/order/engine.js";
 import { OrderError } from "../supabase/functions/_shared/order/errors.js";
 import { resolveFixedMealPlan } from "../supabase/functions/_shared/order/mealPlan.js";
+import { buildMealPlanQuoteContext, quoteMealPlan } from "../supabase/functions/_shared/order/mealPlanQuote.js";
 import { addKobo, calculateItemPrice, multiplyKobo } from "../supabase/functions/_shared/order/pricing.js";
 import { flattenOrderItems } from "../supabase/functions/_shared/order/request.js";
 import { buildOrderSnapshot } from "../supabase/functions/_shared/order/snapshots.js";
@@ -59,7 +60,7 @@ function cartPayload(configuration = standardConfiguration) {
   };
 }
 
-function mealPlanPayload() {
+function mealPlanPayload(quoteSignature = "0a1b2c3d") {
   return {
     orderType: "meal_plan",
     customer: { ...customer },
@@ -68,22 +69,32 @@ function mealPlanPayload() {
     mealPlanId: IDs.mealPlan,
     startDate: "2026-09-04",
     preferences: { goal: "build_muscle", allergies: [], otherAllergies: "", allergyAcknowledged: false },
+    quoteSignature,
   };
 }
 
-// Server-side rows for a 2-day lunch + dinner fixed plan priced below its meals.
+// Server-side quote context for a 2-day lunch + dinner fixed plan with a 10%
+// meal-plan discount (Meal Plan v2). Its deprecated plan price is ignored.
 function mealPlanRows() {
-  return {
-    plan: { id: IDs.mealPlan, name: "Nuede Build", status: "available", price_kobo: 3_000_000, duration_days: 2, included_slots: ["lunch", "dinner"] },
-    items: [
-      { day_number: 1, meal_slot: "lunch", product_id: IDs.standard, variant_id: null },
-      { day_number: 1, meal_slot: "dinner", product_id: IDs.grouped, variant_id: IDs.variant },
-      { day_number: 2, meal_slot: "lunch", product_id: IDs.standard, variant_id: null },
-      { day_number: 2, meal_slot: "dinner", product_id: IDs.grouped, variant_id: IDs.variant },
+  return buildMealPlanQuoteContext({
+    plans: [{ id: IDs.mealPlan, name: "Nuede Build", status: "available", price_kobo: 3_000_000, duration_days: 2, included_slots: ["lunch", "dinner"] }],
+    items: [1, 2].flatMap((day) => [
+      { meal_plan_id: IDs.mealPlan, day_number: day, meal_slot: "lunch", product_id: IDs.standard, variant_id: null },
+      { meal_plan_id: IDs.mealPlan, day_number: day, meal_slot: "dinner", product_id: IDs.grouped, variant_id: IDs.variant },
+    ]),
+    products: [
+      { id: IDs.standard, name: "Meal A", product_type: "standard", status: "available", price_kobo: 800_000, calories: 500, sort_order: 0, default_variant_id: null, allergens: [], allergens_confirmed: true, meal_slots: ["lunch"], category: { is_enabled: true } },
+      { id: IDs.grouped, name: "Build a Bowl", product_type: "grouped", status: "available", price_kobo: null, calories: null, sort_order: 1, default_variant_id: null, allergens: [], allergens_confirmed: true, meal_slots: ["dinner"], category: { is_enabled: true } },
     ],
-    products: [{ id: IDs.standard, allergens: [] }, { id: IDs.grouped, allergens: [] }],
-    variants: [{ id: IDs.variant, product_id: IDs.grouped, allergens: [] }],
-  };
+    variants: [{ id: IDs.variant, product_id: IDs.grouped, name: "Rice", status: "available", price_kobo: 850_000, calories: 600, sort_order: 0, allergens: [], allergens_confirmed: true }],
+    costs: [],
+    settings: { discount_bps: 1000, min_margin_bps: 0, min_price_per_meal_kobo: null },
+  });
+}
+
+/** Returns the signature of the current server quote for the test plan. */
+function currentSignature(context = mealPlanRows()) {
+  return quoteMealPlan(context, context.plans.get(IDs.mealPlan), []).quoteSignature;
 }
 
 function context(overrides = {}) {
@@ -167,6 +178,13 @@ test("Cycle 12 request schema preserves the cart contract, trims customer data, 
   const withoutPreferences = mealPlanPayload();
   delete withoutPreferences.preferences;
   assert.equal(checkoutSubmissionSchema.safeParse(withoutPreferences).success, false);
+  // Meal Plan v2: the quote signature is required and is 8 lowercase hex characters.
+  const withoutSignature = mealPlanPayload();
+  delete withoutSignature.quoteSignature;
+  assert.equal(checkoutSubmissionSchema.safeParse(withoutSignature).success, false);
+  for (const bad of ["0A1B2C3D", "0a1b2c3", "0a1b2c3d4", "zzzzzzzz", 12345678]) {
+    assert.equal(checkoutSubmissionSchema.safeParse(mealPlanPayload(bad)).success, false, String(bad));
+  }
 });
 
 test("Cycle 12 rejects all client-supplied financial, availability, and nutrition authority", () => {
@@ -287,8 +305,8 @@ test("Cycle 12 preserves complete, partial, and unavailable nutrition without co
   assert.equal(unavailable.order.total_calories, null);
 });
 
-test("Cycle 12 fixed meal-plan pricing uses the plan price, preserves slots, and charges delivery for each plan day", () => {
-  const request = checkoutSubmissionSchema.parse(mealPlanPayload());
+test("Cycle 12 fixed meal-plan pricing uses the calculated plan price, preserves slots, and charges delivery for each plan day", () => {
+  const request = checkoutSubmissionSchema.parse(mealPlanPayload(currentSignature()));
   const mealPlan = resolveFixedMealPlan(request, mealPlanRows(), { now: NOW });
   const validated = validateOrderContext(request, mealPlan.items, context());
   const snapshot = buildOrderSnapshot(request, validated, mealPlan);
@@ -300,12 +318,15 @@ test("Cycle 12 fixed meal-plan pricing uses the plan price, preserves slots, and
   ]);
   assert.equal(snapshot.order.meal_plan_start_date, "2026-09-04");
   assert.equal(snapshot.order.meal_plan_end_date, "2026-09-05");
-  // Meals would sum to 2 × (8,000 + 8,500) = ₦33,000; the plan price wins.
+  // Meal Plan v2: meals sum to 2 × (8,000 + 8,500) = ₦33,000, less the 10%
+  // meal-plan discount = ₦29,700. The deprecated ₦30,000 plan price is ignored.
   assert.equal(snapshot.items.reduce((sum, item) => sum + item.line_total_kobo, 0), 3_300_000);
-  assert.equal(snapshot.order.subtotal_kobo, 3_000_000);
+  assert.equal(snapshot.order.meal_plan_meals_total_kobo, 3_300_000);
+  assert.equal(snapshot.order.meal_plan_discount_kobo, 330_000);
+  assert.equal(snapshot.order.subtotal_kobo, 2_970_000);
   // The ₦2,000 zone fee is charged for each of the plan's 2 days.
   assert.equal(snapshot.order.delivery_fee_kobo, 400_000);
-  assert.equal(snapshot.order.total_kobo, 3_400_000);
+  assert.equal(snapshot.order.total_kobo, 3_370_000);
   assert.ok(snapshot.items.every((item) => item.quantity === 1 && item.addons.length === 0));
 });
 

@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, loadEnv } from "vite";
 import { resolveStorefrontEnvironment } from "./public-environment.js";
+import { assertStorefrontCostBoundary } from "./storefront-cost-boundary.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..");
 const appRoot = path.join(repositoryRoot, "apps", "storefront");
@@ -30,7 +31,8 @@ try {
   if (production && publicProducts.length === 0) throw new Error("Production SEO generation found no indexable products; refusing to publish an empty product sitemap.");
   const productPaths = publicProducts.map((product) => `/menu/${product.slug}`);
   // Zero published plans is valid: /meal-plans then says plans are being prepared.
-  const publicMealPlans = (catalog.mealPlans || []).filter((plan) => plan.slug && ["available", "sold_out"].includes(plan.status) && Number.isSafeInteger(plan.priceKobo));
+  // Meal Plan v2: plans have no fixed price (the server quote prices them), so none is required.
+  const publicMealPlans = (catalog.mealPlans || []).filter((plan) => plan.slug && ["available", "sold_out"].includes(plan.status));
   const mealPlanPaths = publicMealPlans.map((plan) => `/meal-plans/${plan.slug}`);
   const dataJson = JSON.stringify(catalog).replace(/</g, "\\u003c");
 
@@ -94,6 +96,10 @@ try {
   if (generated.some((html) => !html.includes('rel="canonical"') || !html.includes('<meta name="description"') || !html.includes(`rel="canonical" href="${siteUrl}`) || !html.includes(`property="og:url" content="${siteUrl}`))) throw new Error("Generated SEO HTML failed canonical metadata assertions.");
   if (preview && generated.some((html) => !html.includes('<meta name="robots" content="noindex,nofollow">'))) throw new Error("Preview SEO HTML failed noindex assertions.");
   console.log(`SEO build: prerendered ${staticPaths.length} landing routes, ${mealPlanPaths.length} meal-plan routes, ${productPaths.length} product routes, and ${historicalRedirects.length} historical slug redirects.`);
+  // Meal Plan v2 (Cycle 12): fail the build if cost or margin names reached the
+  // storefront source or its output (including the prerendered catalog data).
+  const scanned = await assertStorefrontCostBoundary(repositoryRoot);
+  console.log(`Cost boundary: ${scanned} storefront source and build files contain no cost or margin fields.`);
 } finally {
   await rm(ssrRoot, { recursive: true, force: true });
 }

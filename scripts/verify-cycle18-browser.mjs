@@ -9,6 +9,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { createServer } from "vite";
 import { createAuthoritativeOrder } from "../supabase/functions/_shared/order/engine.js";
 import { resolveFixedMealPlan } from "../supabase/functions/_shared/order/mealPlan.js";
+import { buildMealPlanQuoteContext } from "../supabase/functions/_shared/order/mealPlanQuote.js";
+import { quoteMealPlans } from "../supabase/functions/quote-meal-plan/handler.js";
 import { createWhatsappOrder } from "../supabase/functions/create-whatsapp-order/handler.js";
 import { createPaystackCheckout } from "../supabase/functions/initialize-paystack/handler.js";
 import { canTransitionFulfilmentStatus } from "../packages/domain/src/orders.js";
@@ -37,8 +39,11 @@ const mealPlans = [
   { ...mealPlanBase, id: id(500), slug: "nuede-lean", name: "Nuede Lean", duration_days: 1, included_slots: ["breakfast", "lunch"], goal_keys: ["lose_weight"], sort_order: 10, meal_plan_items: [] },
   { ...mealPlanBase, id: id(501), slug: "nuede-build", name: "Nuede Build", duration_days: 5, included_slots: ["breakfast", "lunch", "dinner"], goal_keys: ["build_muscle"], sort_order: 20, meal_plan_items: [] },
   // Cycle 5 storefront journeys: two published plans. Gain contains dairy (meal)
-  // and egg (option); Nourish contains dairy only. Plan prices are set
-  // independently of the meals' prices (₦17,000 of meals vs ₦30,000 for Gain).
+  // and egg (option, whose allergens are unconfirmed); Nourish contains dairy
+  // only. Meal Plan v2: `price_kobo` is deprecated and ignored; plans cost the
+  // sum of their meals (₦17,000 for Gain, ₦8,000 for Nourish; no discount
+  // rule is set here). No fixture meal is tagged for a swap slot, so a plan
+  // with a selected allergen (or an unconfirmed meal) can't be made safe.
   { ...mealPlanBase, id: id(502), slug: "nuede-gain", name: "Nuede Gain", tagline: "Energy-rich days", status: "available", price_kobo: 3000000, duration_days: 1, included_slots: ["breakfast", "lunch"], goal_keys: ["gain_weight"], sort_order: 30, meal_plan_items: [
     { id: id(610), day_number: 1, meal_slot: "breakfast", product_id: meal.id, variant_id: null, product: meal, variant: null },
     { id: id(611), day_number: 1, meal_slot: "lunch", product_id: grouped.id, variant_id: variant.id, product: grouped, variant },
@@ -47,7 +52,6 @@ const mealPlans = [
     { id: id(612), day_number: 1, meal_slot: "breakfast", product_id: meal.id, variant_id: null, product: meal, variant: null },
   ] },
 ];
-const gainPlan = mealPlans[2];
 const nourishPlan = mealPlans[3];
 const scheduleSaves = [];
 let browser;
@@ -58,15 +62,24 @@ async function persist(_client, snapshot) {
   orders.push(order);
   return { order_id: order.id, order_reference: order.order_reference, created_at: order.created_at, payment_status: order.payment_status, fulfilment_status: order.fulfilment_status };
 }
-/** Resolves a fixture plan through the real server rule function (price, schedule, start window, allergy rule). */
-async function loadFixtureMealPlan(_client, request) {
-  const row = mealPlans.find((plan) => plan.id === request.mealPlanId) || null;
-  return resolveFixedMealPlan(request, {
-    plan: row && { id: row.id, name: row.name, status: row.status, price_kobo: row.price_kobo, duration_days: row.duration_days, included_slots: row.included_slots },
-    items: (row?.meal_plan_items || []).map(({ day_number, meal_slot, product_id, variant_id }) => ({ day_number, meal_slot, product_id, variant_id })),
-    products: products.map((product) => ({ id: product.id, allergens: product.allergens })),
-    variants: [{ id: variant.id, product_id: variant.product_id, allergens: variant.allergens }],
+/**
+ * Meal Plan v2: the server quote context (plans, schedules, swap catalog,
+ * costs, pricing rules) built from the fixture rows, exactly as
+ * `loadMealPlanQuoteContext` would build it from the database.
+ */
+function quoteContext() {
+  return buildMealPlanQuoteContext({
+    plans: mealPlans.map(({ id, name, status, duration_days, included_slots }) => ({ id, name, status, duration_days, included_slots })),
+    items: mealPlans.flatMap((plan) => plan.meal_plan_items.map(({ day_number, meal_slot, product_id, variant_id }) => ({ meal_plan_id: plan.id, day_number, meal_slot, product_id, variant_id }))),
+    products: products.map((product) => ({ id: product.id, name: product.name, product_type: product.product_type, status: product.status, price_kobo: product.price_kobo, calories: product.calories, sort_order: product.sort_order, default_variant_id: product.default_variant_id ?? null, allergens: product.allergens, allergens_confirmed: product.allergens_confirmed, meal_slots: product.meal_slots ?? [], category: { is_enabled: category.is_enabled } })),
+    variants: [{ id: variant.id, product_id: variant.product_id, name: variant.name, status: variant.status, price_kobo: variant.price_kobo, calories: variant.calories, sort_order: variant.sort_order, allergens: variant.allergens, allergens_confirmed: variant.allergens_confirmed }],
+    costs: [],
+    settings: { discount_bps: 0, min_margin_bps: 0, min_price_per_meal_kobo: null },
   });
+}
+/** Resolves a fixture plan through the real server rule function (swaps, calculated price, signature, start window). */
+async function loadFixtureMealPlan(_client, request) {
+  return resolveFixedMealPlan(request, quoteContext());
 }
 const createOrder = (candidate, client, dependencies = {}) => createAuthoritativeOrder(candidate, client, { loadContext: async () => orderContext(), loadMealPlan: loadFixtureMealPlan, persist, ...dependencies });
 function analytics() {
@@ -113,6 +126,14 @@ async function mock(route) {
     return respond(deliveryZones);
   }
   if (table === "checkout_payment_options" || table === "checkout_settings") return respond(settings);
+  // Meal Plan v2: admin-only cost and pricing reads (no costs, rules off), and
+  // the public quote answered by the real server quote code.
+  if (table === "meal_costs") return respond([]);
+  if (table === "meal_plan_pricing_settings") return respond({ id: true, discount_bps: 0, min_margin_bps: 0, min_price_per_meal_kobo: null, updated_at: new Date().toISOString(), updated_by: null });
+  if (table === "quote-meal-plan") {
+    try { return respond(await quoteMealPlans(request.postDataJSON(), null, { loadContext: async () => quoteContext() })); }
+    catch (error) { return respond({ error: { code: error.code, message: error.message } }, error.status || 500); }
+  }
   if (["published_testimonials", "testimonials", "feedback"].includes(table)) return respond([]);
   if (table === "meal_plans") {
     const targetId = url.searchParams.get("id")?.replace(/^eq\./, "");
@@ -247,8 +268,9 @@ try {
   await adminPage.getByRole("link", { name: "Meal Plans", exact: true }).first().click();
   await adminPage.getByRole("heading", { name: "Meal Plans", exact: true }).waitFor();
   const leanCard = adminPage.getByRole("article").filter({ has: adminPage.getByRole("heading", { name: "Nuede Lean", exact: true }) });
-  assert.equal(await leanCard.getByRole("button", { name: "Publish", exact: true }).isDisabled(), true, "an unpriced, empty plan cannot be published");
-  await leanCard.getByText("Set a price before publishing this plan.", { exact: true }).waitFor();
+  assert.equal(await leanCard.getByRole("button", { name: "Publish", exact: true }).isDisabled(), true, "an empty plan cannot be published");
+  // Meal Plan v2 (Cycle 11): plans have no fixed price, so the reason is the empty schedule.
+  await leanCard.getByText("Fill every meal before publishing: 0 of 2 filled.", { exact: true }).waitFor();
   await leanCard.getByRole("button", { name: "Edit meals", exact: true }).click();
   const scheduleDialog = adminPage.getByRole("dialog", { name: "Edit Nuede Lean meals", exact: true });
   await scheduleDialog.getByLabel("Breakfast, day 1", { exact: true }).selectOption(meal.id);
@@ -398,10 +420,11 @@ try {
   assert.ok(payloads.every((p) => p.orderType === "cart"), "the basket journeys submit cart contracts unchanged");
 
   if (!layoutOnly) {
-    // Fixed meal plans (Cycle 5). Journey 1: the old planner URL redirects, the
-    // quiz recommends a conflict-free plan, the customer still chooses a plan
-    // containing a declared allergen, must acknowledge the guidance, then
-    // orders it through WhatsApp.
+    // Fixed meal plans, updated for Meal Plan v2 (Cycle 12). Journey 1: the old
+    // planner URL redirects, the quiz recommends a plan that is safe for the
+    // declared allergen, a plan that can't be made safe blocks checkout with
+    // the dietitian's number (no acknowledge-and-order-anyway), and the safe
+    // plan is ordered through WhatsApp at its calculated price.
     await page.goto(`${storefront}/planner`);
     await page.waitForURL(`${storefront}/meal-plans`);
     await page.getByRole("heading", { name: "What's your main goal?", exact: true }).waitFor();
@@ -422,19 +445,20 @@ try {
     await result.getByText("Closest safe match for your goal: Gain weight · Contains none of your declared allergens", { exact: true }).waitFor();
     assert.match(await page.locator('[role="status"][aria-live="polite"]').first().textContent(), /We recommend Nuede Nourish/);
     const gainCard = page.getByRole("article", { name: "Nuede Gain" });
-    await gainCard.getByText(/Allergy warning: contains Eggs/).waitFor();
+    await gainCard.getByText(/We can't make every meal in this plan safe for your allergies/).waitFor();
     await check(page, "meal plan recommendation and all plans");
     await gainCard.getByRole("link", { name: "View plan Nuede Gain" }).click();
     await page.waitForURL(`${storefront}/meal-plans/nuede-gain`);
     await page.getByRole("heading", { level: 1, name: "Nuede Gain" }).waitFor();
-    await page.getByRole("heading", { name: "Allergy guidance", exact: true }).waitFor();
-    assert.equal(await page.locator('a[href="tel:+2349076010745"]').count() > 0, true, "guidance gives the dietitian's number");
-    await page.getByRole("button", { name: "Continue to checkout" }).click();
-    await page.getByText("Tick the box to confirm you've read the allergy guidance.", { exact: true }).waitFor();
-    assert.match(page.url(), /\/meal-plans\/nuede-gain$/, "an unacknowledged conflict cannot continue");
-    await check(page, "meal plan detail with allergy guidance");
-    await page.getByLabel(/I've read this allergy guidance/).check();
-    await page.getByRole("button", { name: "Continue to checkout" }).click();
+    const gainPanel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Order this plan" }) });
+    await gainPanel.getByRole("alert").filter({ hasText: "+234 907 601 0745" }).waitFor();
+    assert.equal(await page.locator('a[href="tel:+2349076010745"]').count() > 0, true, "the blocking alert gives the dietitian's number");
+    assert.equal(await gainPanel.getByRole("button", { name: /Continue to checkout/ }).isDisabled(), true, "a plan that can't be made safe cannot continue");
+    await check(page, "meal plan detail that can't be made safe");
+    await page.goto(`${storefront}/meal-plans/nuede-nourish`);
+    await page.getByRole("heading", { level: 1, name: "Nuede Nourish" }).waitFor();
+    assert.equal(await page.getByLabel(/I've read this allergy guidance/).count(), 0, "selected allergens need no acknowledgement");
+    await page.getByRole("button", { name: /Continue to checkout/ }).click();
     await page.waitForURL(`${storefront}/checkout?source=meal-plan`);
     await page.getByRole("heading", { name: "Your meal plan", exact: true }).first().waitFor();
     await page.getByText("Declared allergies:", { exact: true }).waitFor();
@@ -445,24 +469,24 @@ try {
     await page.getByText(/NUE-QA\d+/).first().waitFor();
     assert.equal(orders.length, before + 1);
     let planPayload = payloads.at(-1);
-    assert.deepEqual(Object.keys(planPayload).sort(), ["customer", "deliveryZoneId", "mealPlanId", "orderType", "paymentMethod", "preferences", "startDate"]);
-    assert.equal(planPayload.mealPlanId, gainPlan.id);
-    assert.deepEqual(planPayload.preferences, { goal: "gain_weight", allergies: ["egg"], otherAllergies: "", allergyAcknowledged: true });
+    assert.deepEqual(Object.keys(planPayload).sort(), ["customer", "deliveryZoneId", "mealPlanId", "orderType", "paymentMethod", "preferences", "quoteSignature", "startDate"]);
+    assert.equal(planPayload.mealPlanId, nourishPlan.id);
+    assert.deepEqual(planPayload.preferences, { goal: "gain_weight", allergies: ["egg"], otherAllergies: "", allergyAcknowledged: false });
     let planOrder = orders.at(-1);
     assert.equal(planOrder.order_type, "meal_plan");
-    assert.equal(planOrder.meal_plan_name, "Nuede Gain");
-    assert.equal(planOrder.total_kobo, gainPlan.price_kobo + zone.fee_kobo * gainPlan.duration_days, "plan price plus delivery for each plan day");
+    assert.equal(planOrder.meal_plan_name, "Nuede Nourish");
+    assert.equal(planOrder.total_kobo, meal.price_kobo + zone.fee_kobo * nourishPlan.duration_days, "calculated plan price plus delivery for each plan day");
+    assert.equal(planOrder.meal_plan_substitution_count, 0);
     assert.deepEqual(planOrder.customer_allergies, ["egg"]);
-    assert.equal(planOrder.allergy_acknowledged, true);
     assert.equal(await page.evaluate(() => window.localStorage.getItem("nuede:v2:meal-plan-selection")), null, "selection and answers clear after ordering");
     await adminPage.goto(`${admin}/orders/${planOrder.order_reference}`);
     await adminPage.getByRole("heading", { name: "Allergies declared", exact: true }).waitFor();
     await adminPage.getByRole("list", { name: "Declared allergens" }).getByText("Eggs", { exact: true }).waitFor();
-    await adminPage.getByText("Nuede Gain", { exact: true }).first().waitFor();
-    reports.push("meal plans: planner redirect, quiz, safe recommendation, conflicting plan acknowledgement, WhatsApp order, admin allergy panel");
-    console.log("PASS mocked browser journey: meal-plan quiz → acknowledgement → WhatsApp");
+    await adminPage.getByText("Nuede Nourish", { exact: true }).first().waitFor();
+    reports.push("meal plans: planner redirect, quiz, safe recommendation, unsafe plan blocked with dietitian, WhatsApp order at calculated price, admin allergy panel");
+    console.log("PASS mocked browser journey: meal-plan quiz → unsafe plan blocked → safe plan via WhatsApp");
 
-    // Journey 2: a Paystack plan order is charged plan price plus delivery.
+    // Journey 2: a Paystack plan order is charged the calculated plan price plus delivery.
     await page.goto(`${storefront}/meal-plans/nuede-nourish`);
     await page.getByRole("heading", { level: 1, name: "Nuede Nourish" }).waitFor();
     assert.equal(await page.getByRole("heading", { name: "Allergy guidance" }).count(), 0, "no guidance without a conflict");
@@ -477,19 +501,20 @@ try {
     assert.equal(planPayload.orderType, "meal_plan");
     assert.equal(planPayload.paymentMethod, "paystack");
     planOrder = orders.at(-1);
-    assert.equal(planOrder.total_kobo, nourishPlan.price_kobo + zone.fee_kobo * nourishPlan.duration_days);
-    assert.equal(planOrder.payments[0].amount_kobo, nourishPlan.price_kobo + zone.fee_kobo * nourishPlan.duration_days);
-    reports.push("meal plans: Paystack plan order charged plan price plus delivery");
+    assert.equal(planOrder.total_kobo, meal.price_kobo + zone.fee_kobo * nourishPlan.duration_days);
+    assert.equal(planOrder.payments[0].amount_kobo, meal.price_kobo + zone.fee_kobo * nourishPlan.duration_days);
+    reports.push("meal plans: Paystack plan order charged the calculated plan price plus delivery");
     console.log("PASS mocked browser journey: meal-plan Paystack");
 
-    // Journey 3: when every plan contains a declared allergen there is no
-    // recommendation, only the dietitian guidance.
+    // Journey 3: when no plan can be made safe (every plan has dairy and no
+    // fixture meal is tagged as a swap) there is no recommendation, only the
+    // dietitian guidance.
     await page.goto(`${storefront}/meal-plans`);
     await page.getByRole("radio", { name: "Eat better or improve general wellness", exact: true }).check();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByRole("checkbox", { name: "Dairy", exact: true }).check();
     await page.getByRole("button", { name: "See my recommendation", exact: true }).click();
-    await page.getByRole("heading", { name: "Every plan contains one of your allergens", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "We can't make a plan safe for your allergies", exact: true }).waitFor();
     await page.getByRole("link", { name: "Call our dietitian at +234 907 601 0745" }).waitFor();
     assert.equal(await page.getByText("Recommended plan", { exact: true }).count(), 0, "a conflicting plan is never recommended");
     await check(page, "meal plans every plan conflicts");

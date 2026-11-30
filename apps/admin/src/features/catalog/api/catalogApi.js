@@ -1,12 +1,13 @@
 import { supabase, supabaseConfigurationError } from "../../../lib/supabaseClient.js";
 import { uniqueSlugCandidate } from "@nuede/validation/catalog";
 import { slugify } from "../utils/catalogUtils.js";
+import { MEAL_COST_SELECT, mealCostInsertRecord, mealCostUpdateRecord } from "../utils/mealCostUtils.js";
 import { removeCatalogImage, uploadCatalogImage } from "./imageApi.js";
 
 const productFields = [
   "id", "category_id", "product_type", "name", "slug", "description", "price_kobo",
   "calories", "protein_g", "carbohydrates_g", "fat_g", "image_path", "status",
-  "requires_variant_selection", "default_variant_id", "sort_order", "updated_at", "allergens", "allergens_confirmed",
+  "requires_variant_selection", "default_variant_id", "sort_order", "updated_at", "allergens", "allergens_confirmed", "meal_slots",
   "category:categories!products_category_fk(id,name,is_enabled)",
   "product_variants!product_variants_product_fk(id,product_id,name,description,price_kobo,calories,protein_g,carbohydrates_g,fat_g,image_path,status,sort_order,updated_at,allergens,allergens_confirmed)",
   "product_addon_assignments(addon_id,sort_order)",
@@ -317,4 +318,60 @@ export async function reorderVariants({ productId, variantIds }) {
   });
   throwIfError(error);
   return readProduct(productId);
+}
+
+// ---------------------------------------------------------------------------
+// Meal Plan v2 cost prices (admin-only). These are the only functions that
+// touch meal_costs. Cost columns are never added to productFields or to any
+// query shared with the storefront, so costs cannot leak into public code.
+// RLS (Cycle 6) lets active admins read and owners/admins write.
+// ---------------------------------------------------------------------------
+
+/** Lists every meal and option cost price visible to the signed-in admin. */
+export async function listMealCosts() {
+  const { data, error } = await requireSupabase().from("meal_costs").select(MEAL_COST_SELECT);
+  throwIfError(error);
+  return data || [];
+}
+
+/** Reads the cost row for one meal or one option, if any. */
+async function findMealCost({ productId, variantId }) {
+  const client = requireSupabase();
+  const query = client.from("meal_costs").select(MEAL_COST_SELECT);
+  const { data, error } = await (variantId ? query.eq("variant_id", variantId) : query.eq("product_id", productId)).maybeSingle();
+  throwIfError(error);
+  return data;
+}
+
+/**
+ * Sets, changes or clears one cost price. `costKobo === null` deletes the row.
+ * Exactly one of `productId` (standard meal) or `variantId` (option) is given.
+ * Only granted columns are sent; the database records who changed it and
+ * writes the audit row.
+ */
+export async function saveMealCost({ productId = null, variantId = null, costKobo }) {
+  const client = requireSupabase();
+  const target = { productId, variantId };
+  if (costKobo === null) {
+    const query = client.from("meal_costs").delete();
+    const { error } = await (variantId ? query.eq("variant_id", variantId) : query.eq("product_id", productId));
+    throwIfError(error);
+    return null;
+  }
+  const insertRecord = mealCostInsertRecord({ ...target, costKobo });
+  const existing = await findMealCost(target);
+  if (!existing) {
+    const { data, error } = await client.from("meal_costs").insert(insertRecord).select(MEAL_COST_SELECT).single();
+    // Another admin added the row meanwhile: fall through to an update.
+    if (error?.code !== "23505") {
+      throwIfError(error);
+      return data;
+    }
+  }
+  const current = existing || await findMealCost(target);
+  if (!current) throw new Error("The cost price changed while saving. Reload the menu and try again.");
+  const { data, error } = await client.from("meal_costs").update(mealCostUpdateRecord(costKobo))
+    .eq("id", current.id).select(MEAL_COST_SELECT).single();
+  throwIfError(error);
+  return data;
 }

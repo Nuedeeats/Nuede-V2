@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { productConfigurationSchema } from "./customization.js";
 import { mealPlanPreferencesSchema } from "./mealPlans.js";
+import { mealPlanQuoteSignatureSchema } from "./mealPlanQuote.js";
 import { calendarDateSchema } from "./dates.js";
 import { MAX_CART_LINES } from "./orderLimits.js";
 
@@ -58,9 +59,12 @@ const cartContractSchema = z.object({
 
 // Fixed meal plans (approved 2 November 2026): the browser names a plan, a
 // start date and the customer's answers only. The server loads the plan's
-// meals, price and allergens itself, so no meal list or price can be sent.
-// The start-date window and allergy acknowledgement are enforced server-side
-// against the current plan, not here.
+// meals, swaps and price itself, so no meal list or price can be sent.
+// The start-date window and allergy rules are enforced server-side against
+// the current plan, not here. Meal Plan v2 (Cycle 9): `quoteSignature` is the
+// signature of the quote the customer was shown (quote-meal-plan). It only
+// detects change: the server recomputes everything and answers 409
+// MEAL_PLAN_QUOTE_CHANGED, with a fresh quote, when it differs.
 const mealPlanContractSchema = z.object({
   orderType: z.literal("meal_plan"),
   customer: customerDeliverySchema,
@@ -69,6 +73,7 @@ const mealPlanContractSchema = z.object({
   mealPlanId: stableIdSchema,
   startDate: calendarDateSchema,
   preferences: mealPlanPreferencesSchema,
+  quoteSignature: mealPlanQuoteSignatureSchema,
 }).strict();
 
 export const checkoutSubmissionSchema = z.discriminatedUnion("orderType", [cartContractSchema, mealPlanContractSchema]).superRefine((value, context) => {

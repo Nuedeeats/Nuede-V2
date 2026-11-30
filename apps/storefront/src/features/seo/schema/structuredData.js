@@ -36,8 +36,10 @@ export function productSchema(product) {
 }
 
 /**
- * Returns Product/Offer structured data for a published, priced meal plan, or
- * null. The offer is the plan's fixed price; availability follows its status.
+ * Returns Product structured data for a published meal plan, or null.
+ * Meal Plan v2: a plan has no fixed price any more (its price is calculated
+ * from its meals by the server quote at request time), so no Offer price is
+ * published; the deprecated `price_kobo` is never read.
  */
 export function mealPlanSchema(plan) {
   if (!isIndexableMealPlan(plan)) return null;
@@ -46,11 +48,6 @@ export function mealPlanSchema(plan) {
     "@context": "https://schema.org", "@type": "Product", name: `${plan.name} Meal Plan`, url,
     description: plan.description || plan.tagline || undefined,
     image: plan.imageUrl || undefined,
-    offers: {
-      "@type": "Offer", priceCurrency: "NGN", price: schemaPrice(plan.priceKobo),
-      availability: `https://schema.org/${plan.status === "available" ? "InStock" : "OutOfStock"}`,
-      url,
-    },
   };
 }
 

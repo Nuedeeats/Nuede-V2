@@ -1,5 +1,33 @@
 # Feature authority and roadmap
 
+## Meal Plan v2 — allergen substitution, dynamic pricing and margin protection (Cycles 6–12)
+
+Items 1–3 of the client's *Nuede Website Feedback & Functional Requirements* (item 4 is out of scope). Specification: [MEAL-PLAN-V2-CYCLES.md](MEAL-PLAN-V2-CYCLES.md). Cycle reports: `MEAL-PLANS-CYCLE6.md` … `MEAL-PLANS-CYCLE12.md`. Client to-do list: [MEAL-PLAN-V2-CLIENT-CHECKLIST.md](MEAL-PLAN-V2-CLIENT-CHECKLIST.md). The five fixed, admin-built plans remain (Option A). Assumptions A1–A11 are still unconfirmed with the client. Requirement-to-test mapping: [TRACEABILITY.md](TRACEABILITY.md#meal-plan-v2-cycles-612).
+
+| # | Requirement |
+|---|---|
+| **Allergen substitution** | |
+| MP2-1 | A customer's selected allergens are removed from their plan by automatic, deterministic swaps: first a safe option of the same meal, then another meal tagged for the same slot (A1). The same shared engine (`@nuede/domain/meal-plan-substitution`) runs in the browser, the server and the admin. |
+| MP2-2 | **Safety invariant.** No meal-plan order is created in which any scheduled meal (meal ∪ option allergens) contains a selected allergen, or, when any allergen is selected, has unconfirmed allergen information. A slot with no safe swap rejects the order (`MEAL_PLAN_NO_SAFE_ALTERNATIVE`, 422) with the dietitian's number. |
+| MP2-3 | The customer sees each swap ("Swapped" badge and "Replaces … · contains …") and every slot that can't be made safe, with the dietitian's number. Checkout is blocked while any slot is unresolved. "Other allergies" free text keeps the read-and-acknowledge step (A9). |
+| MP2-4 | Swaps are stored on the order lines (replaced meal, option and allergens), listed in the WhatsApp message, and shown to the kitchen on the admin order. |
+| **Dynamic pricing** | |
+| MP2-5 | A plan's price is the sum of its (possibly swapped) meals' own prices, less the meal-plan discount (A2). The fixed `meal_plans.price_kobo` is retired (D3). |
+| MP2-6 | The server is the only price authority. `quote-meal-plan` returns a public quote with a signature; checkout recomputes everything, and a changed quote returns 409 `MEAL_PLAN_QUOTE_CHANGED`, which the customer must reconfirm. |
+| MP2-7 | The breakdown (meals total, meal-plan discount, plan price, delivery × plan days, total) is shown on the plan page and at checkout, and in the WhatsApp message. The Paystack amount equals the persisted total. |
+| **Discount** | |
+| MP2-8 | Admin-set meal-plan discount, 0–50% (A8), stored in basis points. The discounted price is rounded up to the whole naira and never exceeds the meals total (A3). |
+| MP2-9 | Optional admin-set minimum price per meal, applied as a floor. |
+| **Margin protection** | |
+| MP2-10 | Admin-only cost prices per standard meal and per option, stored in integer kobo. |
+| MP2-11 | A minimum margin, (price − cost) ÷ price (A4), reduces the discount just enough (A5). Below margin at full price → full price plus a warning (A6). A missing cost → no discount plus a warning (A7). The outcome is persisted on the order as pricing flags. |
+| MP2-12 | Cost prices, margins, pricing rules and flags never reach the storefront, a public table or view, or any public Edge Function response. |
+| **Admin controls** | |
+| MP2-13 | "Can be swapped into" slot tags on every meal, with the Menu data-gaps panel and filter for missing tags and costs. |
+| MP2-14 | Settings → Meal plan pricing (discount, minimum margin, minimum price per meal). Owner/admin edit, editor read-only (A11). Audited. |
+| MP2-15 | Meal Plans page: calculated price, discount, cost and margin per plan, with warnings and an attention summary. Allergen coverage matrix and per-plan allergy check using the shared engine. The fixed plan price is removed from the admin. |
+| MP2-16 | Orders: swap lines, a kitchen swap summary, a "Meal plan price" card with an internal-only cost and margin block, and an "Allergy swaps" badge in the list. Analytics: meal-plan discounts given and orders with swaps. |
+
 ## Fixed meal plans — Cycle 5: storefront quiz, plan pages, checkout and cleanup
 
 **Meal plans page.** `/meal-plans` now opens with a two-step quiz ("Step 1 of 2"): one goal, then allergies (the nine allergens, "No allergies", which clears the others, and "Other allergies", which reveals a text field). "See my recommendation" highlights one plan with its reason, for example "Matches your goal: Build muscle · No declared allergens". A plan containing a declared allergen is never recommended; if every orderable plan conflicts, the page shows the dietitian's number (+234 907 601 0745) instead. Below, every published plan is a card with image, name, goal, tagline, price, "5 days · Breakfast, Lunch, Dinner", average kcal and protein per day and "Contains" allergen chips. Conflicting plans carry a red allergy warning; sold-out and currently unavailable plans are labelled but still browsable. "Skip and see all plans" jumps straight to the list. Returning customers go straight to their result, with "Change answers". With no published plan the page says "Our meal plans are being prepared."

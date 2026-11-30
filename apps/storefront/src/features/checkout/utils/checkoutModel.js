@@ -83,10 +83,13 @@ function copyPreferences(preferences = {}) {
 
 /**
  * Builds and validates the minimal server checkout contract. Basket orders send
- * configured selections; fixed meal plans send only `mealPlanId`, `startDate`
- * and the customer's `preferences` — the server loads the plan's meals and price.
+ * configured selections; fixed meal plans send only `mealPlanId`, `startDate`,
+ * the customer's `preferences` and the `quoteSignature` of the server quote
+ * they confirmed (Meal Plan v2, saved in the meal-plan selection) — the
+ * server reloads the plan's meals, swaps and price, and answers 409
+ * MEAL_PLAN_QUOTE_CHANGED when they no longer match.
  */
-export function buildCheckoutSubmission({ source, customer, deliveryZoneId, paymentMethod, cartItems = [], mealPlanId, startDate, preferences }) {
+export function buildCheckoutSubmission({ source, customer, deliveryZoneId, paymentMethod, cartItems = [], mealPlanId, startDate, preferences, quoteSignature }) {
   const shared = {
     customer: {
       fullName: customer.fullName.trim(),
@@ -102,8 +105,40 @@ export function buildCheckoutSubmission({ source, customer, deliveryZoneId, paym
   // details cross the client/server boundary. Prices and meal lists never do.
   const candidate = source === CHECKOUT_SOURCE.cart
     ? { orderType: "cart", ...shared, items: cartItems.map(copyConfiguration) }
-    : { orderType: "meal_plan", ...shared, mealPlanId, startDate, preferences: copyPreferences(preferences) };
+    : { orderType: "meal_plan", ...shared, mealPlanId, startDate, preferences: copyPreferences(preferences), quoteSignature };
   return checkoutSubmissionSchema.parse(candidate);
+}
+
+const MEAL_SLOT_PATTERN = /^(breakfast|lunch|dinner|snack)$/;
+
+/**
+ * Reads the recovery action for a failed meal-plan order (Meal Plan v2):
+ * - 409 `MEAL_PLAN_QUOTE_CHANGED` → `{ kind: "quote_changed", quote }`, where
+ *   `quote` is the fresh public quote from the error details (or null), so
+ *   the page can show what changed and ask the customer to confirm again;
+ * - 422 `MEAL_PLAN_NO_SAFE_ALTERNATIVE` → `{ kind: "no_safe_alternative",
+ *   unresolved }`, the slots that can't be made safe (day, slot, reason,
+ *   allergens), so the page can explain and link back to the plan page;
+ * - anything else → null (existing error handling applies).
+ */
+export function mealPlanOrderErrorAction(error) {
+  const details = Array.isArray(error?.details) ? error.details : [];
+  if (error?.code === "MEAL_PLAN_QUOTE_CHANGED") {
+    const quote = details.find((detail) => detail && typeof detail.quote === "object" && detail.quote !== null)?.quote ?? null;
+    return Object.freeze({ kind: "quote_changed", quote });
+  }
+  if (error?.code === "MEAL_PLAN_NO_SAFE_ALTERNATIVE") {
+    const unresolved = details
+      .filter((detail) => Number.isSafeInteger(detail?.dayNumber) && detail.dayNumber > 0 && MEAL_SLOT_PATTERN.test(detail?.mealSlot ?? ""))
+      .map((detail) => Object.freeze({
+        dayNumber: detail.dayNumber,
+        mealSlot: detail.mealSlot,
+        reason: detail.reason === "unconfirmed" ? "unconfirmed" : "allergen",
+        allergens: Object.freeze(Array.isArray(detail.allergens) ? detail.allergens.filter((key) => typeof key === "string") : []),
+      }));
+    return Object.freeze({ kind: "no_safe_alternative", unresolved: Object.freeze(unresolved) });
+  }
+  return null;
 }
 
 /** Collects every client-side condition that currently blocks checkout submission. */

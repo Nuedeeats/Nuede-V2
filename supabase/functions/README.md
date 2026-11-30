@@ -28,3 +28,40 @@ Required backend secrets/configuration are `SUPABASE_URL`, `SUPABASE_SERVICE_ROL
 - **Order caps.** At most 50 of one meal per line, 30 lines per basket, and a ₦5,000,000 order total (`packages/validation/src/orderLimits.js`).
 - **Refunds.** `paystack-webhook` records `refund.processed` events through `record_paystack_refund_atomic`. Partial refunds reduce analytics revenue; a full refund marks the payment and order `refunded`.
 - **Failed is not final.** `verify-paystack-payment` re-checks failed attempts with Paystack, and "abandoned" stays pending, because a customer can retry on the same hosted checkout.
+
+## Meal Plan v2: `quote-meal-plan` and the meal-plan order path (Cycle 9)
+
+Release together with Meal Plan v2 cycles 10–12. After this cycle the server charges calculated plan prices, but the storefront still shows the old fixed price until Cycle 10.
+
+- **Shared quote (`_shared/order/mealPlanQuote.js`).**
+  - `loadMealPlanQuoteContext` reads, with the service role and in a fixed 7 queries:
+    - the plans and their schedules;
+    - every available meal (swap candidates) and every scheduled meal;
+    - all options of those meals;
+    - all `meal_costs`;
+    - the `meal_plan_pricing_settings` row.
+
+    A request for hidden or unknown plans only reads the plans and schedules.
+  - Meals in a disabled category stay schedulable but are never used as swaps.
+  - `quoteMealPlan` runs `substitutePlanMeals` → `priceMealPlan` → `mealPlanQuoteSignature` from `packages/domain`.
+  - `toPublicQuote` is the only customer-facing shape, an explicit allowlist: `id`, `schedule`, `unresolved`, `planAllergens`, `mealsTotalKobo`, `discountKobo`, `subtotalKobo`, `appliedDiscountBps` and `quoteSignature`.
+  - This module is the only Edge Function code that reads cost prices or margin settings.
+- **`quote-meal-plan`** is an anonymous POST endpoint (`verify_jwt = false`).
+  - It handles CORS, has an 8 KiB body limit, and has its own rate limit: 120 requests per visitor per 10 minutes, in the `meal_plan_quote` bucket.
+  - Input: `{ mealPlanIds: uuid[1..10], allergies: allergenKey[] }`, a strict Zod schema in `@nuede/validation/meal-plan-quote`.
+  - Output: `{ quotes: [publicQuote | { id, error }] }`.
+  - Only published plans (`available` or `sold_out`) are quoted. A hidden or unknown plan gets `MEAL_PLAN_NOT_AVAILABLE`, and a plan with a missing or unpriced meal gets `MEAL_PLAN_MEAL_UNAVAILABLE`; neither fails the batch.
+  - Nothing is persisted. Logs hold the error code and stage only, never the allergies.
+  - Other methods get 405 `METHOD_NOT_ALLOWED`; a bad body gets 400 `INVALID_REQUEST` or `INVALID_JSON`, and 413 when it is too large.
+- **Meal-plan checkout** (both `create-whatsapp-order` and `initialize-paystack`) now requires `quoteSignature`, the signature of the quote the customer saw. The engine reloads everything and recomputes the quote with the customer's selected allergens, then:
+  - **422 `MEAL_PLAN_NO_SAFE_ALTERNATIVE`** when any slot has no safe, confirmed swap. The message names each day, slot and allergen and gives the dietitian's number; `details` lists each slot. Selected allergens can no longer be acknowledged away.
+  - **500 `ORDER_CREATION_FAILED`** (stage `meal_plan_safety`) if the independent safety re-check finds a selected allergen, an unconfirmed meal or a missing meal after substitution. This is the last line of defence, and nothing is persisted.
+  - **409 `MEAL_PLAN_QUOTE_CHANGED`** when the signature differs. `details[0].quote` holds the fresh public quote.
+  - **422 `ALLERGY_ACKNOWLEDGEMENT_REQUIRED`** only for non-empty "other allergies" (A9).
+  - Swapped meals pass the same per-meal availability checks as originals (409 `MEAL_PLAN_MEAL_UNAVAILABLE`). If a meal price changes between the quote read and the order read, the order fails with 500 `ORDER_CREATION_FAILED` (stage `pricing`) and can be retried.
+- **Snapshot and response.**
+  - `subtotal_kobo` is the quote's subtotal, and delivery is still the zone fee × days. Each line keeps its own price, and swapped lines record the replaced meal and the forcing allergens.
+  - The order stores the meals total, discount, applied basis points, cost total, pricing flags and swap count. The cost total and flags are admin-only.
+  - The response's `mealPlan` adds `mealsTotalKobo`, `discountKobo`, `subtotalKobo`, `appliedDiscountBps` and `substitutions`, never costs or flags.
+  - The WhatsApp message lists each swap ("Day 2 · Lunch: X (swapped from Y – dairy)") and itemises the meals total, the meal-plan discount with its percentage, the plan price, delivery and the total.
+  - Paystack charges the persisted order total unchanged.

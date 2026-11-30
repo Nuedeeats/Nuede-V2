@@ -1,5 +1,119 @@
 # Database rules
 
+## Meal Plan v2: final state (Cycle 12)
+
+Cycle 12 adds **no migration**. After the three v2 migrations (`20261130000100`, `…000200`, `…000300`; 27 files in the chain), the Meal Plan v2 schema is:
+
+| Object | Shape | Who can read / write |
+|---|---|---|
+| `products.meal_slots` | `text[] not null default '{}'`, a duplicate-free subset of breakfast/lunch/dinner/snack; options inherit it | Guests read (table-wide grant, like the rest of the public menu); admins write through the product update path; audited as `product_updated` |
+| `meal_costs` | `product_id` **or** `variant_id` (exactly one), `cost_kobo bigint ≥ 0`, `updated_at`, `updated_by` (trigger-set). Unique per meal and per option; cascades on delete; rejected on grouped meals | **No guest privileges.** Active admins read (RLS); owner/admin insert, update (`cost_kobo` only) and delete; not in Realtime; audited |
+| `meal_plan_pricing_settings` | Singleton: `discount_bps` 0–5000, `min_margin_bps` 0–9000, `min_price_per_meal_kobo` null or ≥ 0, `updated_at`, `updated_by`. Created with every rule off; cannot be deleted | **No guest privileges.** Active admins read; owner/admin update the three rule columns (`private.can_manage_meal_plan_pricing()`, A11); not in Realtime; audited |
+| `orders` pricing snapshot | `meal_plan_meals_total_kobo`, `meal_plan_discount_kobo`, `meal_plan_discount_bps_applied`, `meal_plan_cost_total_kobo`, `meal_plan_pricing_flags text[]`, `meal_plan_substitution_count`. All-or-nothing; plans only; discount = meals total − subtotal; `cost_missing` ⇒ null cost total | No guest access to `orders` at all; written only by `create_order_atomic` (service role) |
+| `order_items` swap fields | `replaced_product_id`, `replaced_variant_id` (`on delete set null`), `replaced_product_name`, `replaced_variant_name`, `substitution_allergens text[]`. Scheduled lines only; swap allergens ⊆ the customer's declared allergens | Same as `orders` |
+| `meal_plans.price_kobo` | Deprecated (D3): kept for history, ignored for pricing and publishing | Unchanged |
+| `create_order_atomic(jsonb, jsonb)` | Persists the snapshot and swap columns, with cross-row integrity checks | `service_role` only |
+| `private.meal_plan_publish_problem` | A plan can be shown when its schedule is complete, every scheduled meal is priced, and every allergen list is confirmed | Internal |
+| `private.meal_plan_sales`, `get_admin_sales_analytics`, `list_admin_orders` | Add meals total, discount given, orders with swaps, and the per-order swap count | Private view; admin-guarded security-definer RPCs; no `anon` execute |
+
+**Cycle 12 evidence.** `scripts/verify-meal-plans-cycle12.test.js` replays the real 27-migration chain and `seed.sql` in PGlite, with stand-ins only for the Supabase roles, `auth`, `storage` and the Realtime publication (`scripts/pglite-supabase-chain.mjs`). It proves:
+- `anon` is denied (42501) on `meal_costs`, `meal_plan_pricing_settings`, the new `orders`/`order_items` columns, `private.meal_plan_sales` and the admin/order RPCs;
+- no guest-readable column or guest-executable function anywhere carries cost, margin or pricing-rule data;
+- a signed-in non-admin sees no rows, while an active owner can read them;
+- neither cost table is in Realtime.
+
+`EXPLAIN` of the quote loader's 7 queries on the seeded catalog uses the primary keys, `meal_plan_items_day_slot_unique`, `products_admin_status_idx` and `product_variants_product_status_idx`. The only sequential scan is the intentional full read of `meal_costs`, which is one row per costed meal or option. No index was added. This is local evidence, not `db:test` on real Supabase.
+
+## Meal Plan v2 (Cycle 11) admin reporting
+
+Migration `20261130000300_meal_plan_v2_admin_visibility.sql` (27 migrations in the chain). Release only together with Meal Plan v2 cycles 9, 10 and 12. Admin-only: no public table, view, policy or grant changes, and no cost or margin data in any result.
+
+- **`private.meal_plan_sales`** keeps its five columns (same names, types and order) and appends, per Lagos sale date and plan:
+  - `meals_total_kobo`: sum of the order snapshot `meal_plan_meals_total_kobo` (pre-v2 orders add 0);
+  - `discount_kobo`: sum of `meal_plan_discount_kobo`, the meal-plan discount actually given;
+  - `orders_with_swaps`: paid plan orders with `meal_plan_substitution_count > 0`.
+
+  It is still a private view with no browser-role privileges, read only through the security-definer RPC.
+- **`get_admin_sales_analytics(date, date)`** is redefined from `20261103000200`. Each `meal_plan_sales` entry gains `meals_total_kobo` and `discount_kobo` (kobo as text, like `revenue_kobo`) and `orders_with_swaps`. Everything else, including the active-admin check and grants, is unchanged.
+- **`list_admin_orders(...)`** is dropped and recreated from `20261103000300` (a new result column changes the return type) with the same arguments, guards, filters, search, ordering, page cap and grants, adding `meal_plan_substitution_count` (null on cart and pre-v2 orders).
+
+## Meal Plan v2 (Cycle 9) order persistence and publish guard
+
+Migration `20261130000200_meal_plan_v2_orders.sql`. Release only together with Meal Plan v2 cycles 10–12.
+
+- **`create_order_atomic(jsonb, jsonb)`** is redefined from its newest version (`20261103000100`). Its signature, `security definer`, service-role-only grant and hard-coded `unpaid`/`pending` states are unchanged.
+  - It now writes the Cycle 6 order columns `meal_plan_meals_total_kobo`, `meal_plan_discount_kobo`, `meal_plan_discount_bps_applied`, `meal_plan_cost_total_kobo`, `meal_plan_pricing_flags` and `meal_plan_substitution_count`.
+  - It also writes the item columns `replaced_product_id`, `replaced_variant_id`, `replaced_product_name`, `replaced_variant_name` and `substitution_allergens`.
+  - Absent fields default to null or empty, so cart orders and pre-v2 payloads persist exactly as before.
+- **Checks that span the order and its lines** run before anything is written, all SQLSTATE `23514` with a named constraint:
+  - `orders_meal_plan_discount_integrity`: the discount must equal the meals total minus the subtotal;
+  - `order_items_substitution_on_plans_only`: only meal-plan lines may record a swap;
+  - `orders_meal_plan_substitution_count_integrity`: the swap count must match the swapped lines, and swapped lines need the pricing snapshot;
+  - `order_items_substitution_changes_meal`: a swapped line must name the meal it replaced and differ from it;
+  - `order_items_substitution_allergens_declared`: swap reasons must be allergens the customer declared.
+
+  A non-array `meal_plan_pricing_flags` or `substitution_allergens` is `22023`. The Cycle 6 table checks still apply.
+- **Plan price deprecated (D3).**
+  - `meal_plans_visible_price_required` is dropped, and `meal_plans.price_kobo` is commented as deprecated. It is kept for history but no longer used for pricing.
+  - `private.meal_plan_publish_problem` keeps its signature but ignores `p_price_kobo`. A plan can be shown when its schedule is complete and every scheduled meal is priced (a standard meal's price or the scheduled option's price) and allergen-confirmed. The new message is "Set a price for every meal in this plan before publishing."
+- **Server pricing.** The plan price is computed by the Edge Functions (`_shared/order/mealPlanQuote.js`). It is the sum of the possibly swapped meals minus the meal-plan discount, after the margin and minimum-price rules.
+
+## Meal Plan v2 (Cycle 6) database foundation
+
+Migration `20261130000100_meal_plan_v2_foundation.sql` (25 migrations in the chain) is additive. It changes nothing customers see; `create_order_atomic` and the meal-plan publish guard are unchanged until Cycle 9. Money is integer kobo (`bigint`) and percentages are integer basis points (1% = 100 bps).
+
+- **`products.meal_slots text[]`** (not null, default `{}`): the slots a meal may be **swapped into** when a customer's allergies require a substitute. It is a duplicate-free subset of breakfast/lunch/dinner/snack, checked by `private.is_unique_key_subset`. Options inherit their meal's slots. An empty list means the meal is never used as a substitute. Guests read it (and `allergens_confirmed` on products and options) through the existing table-wide product/variant SELECT grants; no column grant was needed. `private.audit_product_change` was redefined from its newest version (`20261103000100`) so meal-slot edits write `product_updated` / `grouped_product_updated`.
+- **Backfill.** `private.backfill_product_meal_slots()` adds to each meal every slot it is already scheduled in across `meal_plan_items`, in canonical order. It only adds slots, never removes them, and returns the number of meals changed. The migration runs it once. Clients cannot execute it. **The client must review these inferred tags in the admin.**
+- **`meal_costs`** (admin-only cost prices): `id`, `product_id` or `variant_id` (exactly one), `cost_kobo bigint ≥ 0`, `updated_at`, `updated_by` (→ `admin_users`, `ON DELETE SET NULL`). There is at most one row per meal (`meal_costs_product_unique_idx`) and one per option (`meal_costs_variant_unique_idx`), both partial unique indexes. Meal and option deletes cascade. The trigger `private.validate_meal_cost_target` rejects a cost for a **grouped** meal (constraint `meal_costs_grouped_product_forbidden`, "Grouped meals are costed per option. Enter a cost for each option instead."), because grouped meals are costed per option.
+- **`meal_plan_pricing_settings`** (singleton, modelled on `checkout_settings`):
+  - `id boolean` primary key (`check (id)`);
+  - `discount_bps` 0–5000 (A8, at most 50%);
+  - `min_margin_bps` 0–9000 (0 = off);
+  - `min_price_per_meal_kobo` (null = off, otherwise ≥ 0);
+  - `updated_at`, `updated_by`.
+
+  The migration inserts the one row with all rules off. A trigger blocks deletion (`meal_plan_pricing_settings_singleton_required`).
+- **Access (assumption A11).** Both tables have RLS and **no guest privilege at all**. Every active admin (owner, admin, editor) may read, as for `checkout_settings`. Only active owners and admins may write, through `private.can_manage_meal_plan_pricing()`, the same roles as `private.can_manage_checkout_settings()` but kept separate so either rule can change alone. Authenticated column grants are narrow:
+  - `meal_costs`: insert `(product_id, variant_id, cost_kobo)`, update `(cost_kobo)` only, plus select and delete;
+  - settings: update of the three rule columns only.
+
+  `updated_by` is always set by a trigger from the signed-in admin, never from input. `service_role` has full access. Neither table is in `supabase_realtime`, and no view reads them.
+- **Audit.** Trusted `SECURITY DEFINER` triggers with an empty search path write these events, only when an active admin is the actor:
+  - `meal_cost_set`, `meal_cost_changed` and `meal_cost_removed` (entity `meal_cost`; product, option and cost values);
+  - `meal_plan_pricing_changed` (entity `meal_plan_pricing_settings`, previous and new values of the three rules).
+- **Order snapshot fields on `orders`** (all nullable; historical rows stay null):
+  - `meal_plan_meals_total_kobo`, the sum of meal prices before the discount;
+  - `meal_plan_discount_kobo`;
+  - `meal_plan_discount_bps_applied` (0–10000);
+  - `meal_plan_cost_total_kobo`, null when any cost was missing;
+  - `meal_plan_pricing_flags text[]` (not null, default `{}`; a subset of `discount_capped_by_margin`, `min_price_floor_applied`, `below_margin_at_full_price`, `cost_missing`);
+  - `meal_plan_substitution_count`.
+
+  The checks below hold every current row, so they are validated normally rather than `NOT VALID`:
+  - every value is non-negative;
+  - cart orders carry none of these fields;
+  - the snapshot is all-or-nothing: meals total, discount, applied bps and swap count are set together, or everything is null or empty;
+  - `meal_plan_discount_kobo = meal_plan_meals_total_kobo − subtotal_kobo`;
+  - `cost_missing` implies a null cost total.
+- **Swap fields on `order_items`** (nullable; historical rows stay null or empty):
+  - `replaced_product_id` and `replaced_variant_id`, both `ON DELETE SET NULL`;
+  - `replaced_product_name` and `replaced_variant_name`;
+  - `substitution_allergens text[]` (not null, default `{}`, a subset of the allergen keys).
+
+  Checks:
+  - a replaced id needs its snapshot name, and names are never blank;
+  - a replaced option needs a replaced meal;
+  - swap allergens appear only on swapped lines, but a swapped line may list none (a swap forced by an unconfirmed allergen list);
+  - only scheduled (meal-plan) lines can be swapped.
+
+  Existing active-admin order RLS covers these columns, and no public view, guest grant or Realtime publication exposes them.
+- **Local seed.**
+  - Swap slots are set on seeded meals; Sauteed Seasonal Greens is deliberately left untagged.
+  - Cost rows exist for most meals and options. Garden Vegetable Bowl (available), Chef Seasonal Plate, Sauteed Seasonal Greens and the Potatoes option have none, to exercise the missing-cost path.
+  - Pricing settings are 10% discount (1000 bps), 20% minimum margin (2000 bps), no minimum price.
+
+`016_meal_plan_v2_foundation.test.sql` covers these rules (140 assertions). Docker was unavailable, so it has not run with `npm run db:test`. It passed against an embedded PostgreSQL (PGlite) replay of all 25 migrations and the seed, using Supabase and pgTAP stand-ins. `004_auth_rls_security.test.sql` now expects 21 RLS tables and 65 policies; this also includes `payment_refunds`, which `20261126000100` added without updating the counts.
+
 ## Fixed meal plans (Cycle 2, approved 2 November 2026)
 
 Migration `20261103000100_create_fixed_meal_plans.sql` (21 migrations in the chain) adds:

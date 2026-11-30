@@ -317,4 +317,39 @@ where id in ('60000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-00
 insert into public.checkout_settings (id, paystack_enabled, whatsapp_enabled, updated_by)
 values (true, true, true, null);
 
+-- Meal Plan v2: slots each meal may be swapped into. Sauteed Seasonal Greens
+-- is deliberately left untagged so the "no swap slots" path is testable.
+update public.products as product
+set meal_slots = tagged.meal_slots
+from (
+  values
+    ('20000000-0000-4000-8000-000000000001'::uuid, '{lunch,dinner}'::text[]),
+    ('20000000-0000-4000-8000-000000000002'::uuid, '{lunch,dinner}'::text[]),
+    ('20000000-0000-4000-8000-000000000003'::uuid, '{breakfast,lunch}'::text[]),
+    ('20000000-0000-4000-8000-000000000004'::uuid, '{dinner}'::text[]),
+    ('20000000-0000-4000-8000-000000000005'::uuid, '{lunch}'::text[]),
+    ('20000000-0000-4000-8000-000000000006'::uuid, '{snack}'::text[]),
+    ('20000000-0000-4000-8000-000000000008'::uuid, '{lunch,dinner}'::text[])
+) as tagged(id, meal_slots)
+where product.id = tagged.id;
+
+-- Meal Plan v2: admin-only cost prices in kobo for most, not all, meals.
+-- Grouped meals are costed per option. Garden Vegetable Bowl (available),
+-- Chef Seasonal Plate, Sauteed Seasonal Greens and the Potatoes option have
+-- no cost so the "missing cost" path is testable.
+insert into public.meal_costs (id, product_id, variant_id, cost_kobo)
+values
+  ('70000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', null, 520000),
+  ('70000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', null, 610000),
+  ('70000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000004', null, 640000),
+  ('70000000-0000-4000-8000-000000000004', '20000000-0000-4000-8000-000000000006', null, 90000),
+  ('70000000-0000-4000-8000-000000000005', null, '30000000-0000-4000-8000-000000000001', 700000),
+  ('70000000-0000-4000-8000-000000000006', null, '30000000-0000-4000-8000-000000000002', 720000);
+
+-- Meal Plan v2 pricing rules: 10% discount, 20% minimum margin, no minimum
+-- price per meal. The migration created the singleton row.
+update public.meal_plan_pricing_settings
+set discount_bps = 1000, min_margin_bps = 2000, min_price_per_meal_kobo = null
+where id;
+
 commit;

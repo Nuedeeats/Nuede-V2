@@ -1,8 +1,10 @@
-import { koboToNairaInput } from "@nuede/domain/currency";
+import { formatBasisPointsPercent, marginBasisPoints, mealCostKey, priceMealPlan } from "@nuede/domain/meal-plan-pricing";
+import { findMealVariant, mealPriceKobo, substitutePlanMeals } from "@nuede/domain/meal-plan-substitution";
 import { derivePlanAllergens, findAllergyConflicts, recommendMealPlan } from "@nuede/domain/meal-plans";
 import { calculateCartNutrition, calculateItemNutrition, calculateMealPlanNutrition } from "@nuede/domain/nutrition";
-import { parseNairaToKobo } from "@nuede/validation/catalog";
-import { GOAL_KEYS, GOALS, MEAL_PLAN_MAX_DAYS, MEAL_PLAN_MIN_DAYS, MEAL_SLOT_KEYS, MEAL_SLOTS } from "@nuede/validation/meal-plans";
+import { ALLERGEN_KEYS, ALLERGENS, GOAL_KEYS, GOALS, MEAL_PLAN_MAX_DAYS, MEAL_PLAN_MIN_DAYS, MEAL_SLOT_KEYS, MEAL_SLOTS } from "@nuede/validation/meal-plans";
+
+import { ATTENTION_PRICING_FLAGS, marginLabel, pricingFlagMessages } from "./mealPlanPricingCopy.js";
 
 // Pure admin rules for fixed meal plans. No React or Supabase: the page and
 // dialogs pass in plan rows and the admin catalog (`useProducts()` rows).
@@ -215,7 +217,6 @@ export function normalizePlan(plan) {
     tagline: plan.tagline || "",
     description: plan.description || "",
     imagePath: plan.image_path || null,
-    priceKobo: plan.price_kobo ?? null,
     durationDays: plan.duration_days,
     includedSlots: orderedSlots(plan.included_slots),
     goalKeys: GOAL_KEYS.filter((key) => (plan.goal_keys || []).includes(key)),
@@ -294,18 +295,35 @@ function unconfirmedAllergenReasons(meals) {
 }
 
 /**
- * Mirrors the database publish guard and adds the admin-only orderability
+ * Returns whether a scheduled meal has the price the database publish guard
+ * requires: a standard meal's own price, or the scheduled option's price for
+ * a grouped meal. Meals missing from the catalog are reported elsewhere.
+ */
+function isScheduledMealPriced(item, catalog) {
+  const product = catalog.get(item.productId);
+  if (!product) return true;
+  if (product.product_type === "grouped") {
+    const variant = (product.product_variants || []).find(({ id }) => id === item.variantId);
+    return Boolean(variant) && Number.isSafeInteger(variant.price_kobo);
+  }
+  return Number.isSafeInteger(product.price_kobo);
+}
+
+/**
+ * Mirrors the database publish guard (Meal Plan v2: there is no plan price;
+ * every scheduled meal must be priced) and adds the admin-only orderability
  * check. Returns `{ ready, guardReady, reasons, filled, expected }`. Reasons
- * are in the order price, schedule, unorderable meals, unconfirmed allergens.
- * `guardReady` ignores orderability, matching exactly what the database
- * publish guard enforces (used for "Mark sold out").
+ * are in the order schedule, meal prices, unorderable meals, unconfirmed
+ * allergens. `guardReady` ignores orderability, matching exactly what the
+ * database publish guard enforces (used for "Mark sold out").
  */
 export function getPublishReadiness(plan, catalog) {
   const reasons = [];
-  if (plan.priceKobo === null || plan.priceKobo === undefined) reasons.push("Set a price before publishing this plan.");
   const { filled, expected, complete } = scheduleCompletion(plan);
   if (!complete) reasons.push(`Fill every meal before publishing: ${filled} of ${expected} filled.`);
-  const meals = itemsWithinShape(plan.items, plan.durationDays, plan.includedSlots).map((item) => resolveMeal(item, catalog));
+  const inShape = itemsWithinShape(plan.items, plan.durationDays, plan.includedSlots);
+  if (!inShape.every((item) => isScheduledMealPriced(item, catalog))) reasons.push("Set a price for every meal in this plan before publishing.");
+  const meals = inShape.map((item) => resolveMeal(item, catalog));
   const unorderable = unorderableMealReasons(meals);
   const unconfirmed = unconfirmedAllergenReasons(meals);
   const guardReady = reasons.length === 0 && unconfirmed.length === 0;
@@ -396,7 +414,6 @@ export function planToDetailsFormValues(plan) {
     slug: plan?.slug || "",
     tagline: plan?.tagline || "",
     description: plan?.description || "",
-    priceNgn: koboToNairaInput(plan?.price_kobo),
     durationDays: plan?.duration_days ?? 5,
     includedSlots: orderedSlots(plan?.included_slots || []),
     goalKeys: GOAL_KEYS.filter((key) => (plan?.goal_keys || []).includes(key)),
@@ -407,14 +424,14 @@ export function planToDetailsFormValues(plan) {
 /**
  * Maps validated details to the only columns the details dialog writes. The
  * slug, length, slots and status travel through the form for validation but
- * are deliberately not written here.
+ * are deliberately not written here. The deprecated `price_kobo` column is
+ * never written (Meal Plan v2 calculates the price from the meals).
  */
 export function detailsFormToRecord(values) {
   return {
     name: values.name.trim(),
     tagline: values.tagline.trim(),
     description: values.description.trim(),
-    price_kobo: values.priceNgn === "" ? null : parseNairaToKobo(values.priceNgn),
     goal_keys: GOAL_KEYS.filter((key) => values.goalKeys.includes(key)),
   };
 }
@@ -422,7 +439,7 @@ export function detailsFormToRecord(values) {
 /**
  * Builds the recommendation preview. With `includeHidden`, hidden plans are
  * treated as published so the setup can be checked before launch. A plan only
- * takes part when it is ready to publish (priced, complete, every meal
+ * takes part when it is ready to publish (complete, every meal priced,
  * orderable and confirmed) and is not sold out, as on the storefront.
  */
 export function previewRecommendation(plans, catalog, { goal = null, allergies = [], includeHidden = true } = {}) {
@@ -480,4 +497,342 @@ export function mealPlanErrorMessage(error) {
 /** Returns the declared allergens a plan contains, using the shared conflict rule. */
 export function planConflicts(plan, catalog, allergies) {
   return findAllergyConflicts(planAllergens(plan, catalog), allergies);
+}
+
+// ---------------------------------------------------------------------------
+// Meal Plan v2, Cycle 11: pricing preview, allergy check and allergen
+// coverage. The admin may read costs and pricing settings (RLS, Cycle 6), so
+// it runs the shared Cycle 8 engines locally. The catalog, cost map and
+// settings below follow the same rules as the server's
+// `buildMealPlanQuoteContext`, so the admin sees what customers will be
+// charged. Cost and margin results stay inside the admin app.
+
+const allergenLabels = new Map(ALLERGENS.map(({ key, label }) => [key, label]));
+
+/** Returns the display label of an allergen key (unknown keys stay visible). */
+export function allergenName(key) {
+  return allergenLabels.get(key) || key;
+}
+
+/** Joins allergen keys as labels in the canonical order: "Dairy, Eggs". */
+function allergenList(keys = []) {
+  const present = new Set(keys);
+  const known = ALLERGEN_KEYS.filter((key) => present.has(key));
+  const unknown = [...present].filter((key) => !allergenLabels.has(key));
+  return [...known, ...unknown].map(allergenName).join(", ");
+}
+
+/** Returns a non-negative safe-integer kobo amount, or null (digit strings accepted). */
+function safeKobo(value) {
+  const number = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(number) && number >= 0 ? number : null;
+}
+
+/** Returns a safe integer or null (calories, sort order). */
+function safeInteger(value) {
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/** Returns a string array, or an empty one for anything else. */
+function stringList(value) {
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === "string") : [];
+}
+
+/**
+ * Maps the admin catalog lookup (`buildCatalogLookup`) to the Cycle 8
+ * `MealCatalog`. A meal whose category is disabled keeps its data but gets no
+ * swap slots, so it is never offered as a replacement (same rule as the
+ * server). Non-available meals stay in the catalog because a plan may still
+ * schedule them; the engine never picks them as swaps.
+ *
+ * @param {Map<string, object>} lookup
+ * @returns {import("@nuede/domain/meal-plan-substitution").MealCatalog}
+ */
+export function toAdminMealCatalog(lookup) {
+  const catalog = new Map();
+  for (const row of lookup.values()) {
+    if (!row?.id) continue;
+    const visible = row.category?.is_enabled === true;
+    catalog.set(row.id, Object.freeze({
+      id: row.id,
+      productType: row.product_type,
+      status: row.status,
+      priceKobo: safeKobo(row.price_kobo),
+      allergens: stringList(row.allergens),
+      allergensConfirmed: row.allergens_confirmed === true,
+      mealSlots: visible ? stringList(row.meal_slots) : [],
+      calories: safeInteger(row.calories),
+      sortOrder: safeInteger(row.sort_order) ?? 0,
+      defaultVariantId: row.default_variant_id ?? null,
+      variants: Object.freeze((row.product_variants || []).map((variant) => Object.freeze({
+        id: variant.id,
+        status: variant.status,
+        priceKobo: safeKobo(variant.price_kobo),
+        allergens: stringList(variant.allergens),
+        allergensConfirmed: variant.allergens_confirmed === true,
+        calories: safeInteger(variant.calories),
+        sortOrder: safeInteger(variant.sort_order) ?? 0,
+      }))),
+    }));
+  }
+  return catalog;
+}
+
+/**
+ * Maps `meal_costs` rows to the engine's cost map (`product:<id>` /
+ * `variant:<id>` → kobo). Returns null when costs could not be loaded, which
+ * puts the engine in preview mode. An unreadable cost counts as missing (A7),
+ * never as zero.
+ *
+ * @param {Array<{ product_id: string|null, variant_id: string|null, cost_kobo: unknown }>|null|undefined} rows
+ * @returns {Map<string, number>|null}
+ */
+export function mealCostMap(rows) {
+  if (!Array.isArray(rows)) return null;
+  const costs = new Map();
+  for (const row of rows) {
+    const cost = safeKobo(row?.cost_kobo);
+    if (cost === null) continue;
+    if (row.product_id) costs.set(`product:${row.product_id}`, cost);
+    else if (row.variant_id) costs.set(`variant:${row.variant_id}`, cost);
+  }
+  return costs;
+}
+
+/**
+ * Maps the pricing settings row to the engine's settings, or null when it is
+ * missing or out of range (never "no rules").
+ *
+ * @param {{ discount_bps: unknown, min_margin_bps: unknown, min_price_per_meal_kobo: unknown }|null|undefined} row
+ * @returns {{ discountBps: number, minMarginBps: number, minPricePerMealKobo: number|null }|null}
+ */
+export function pricingSettingsFromRow(row) {
+  if (!row) return null;
+  const discountBps = row.discount_bps;
+  const minMarginBps = row.min_margin_bps;
+  const minPrice = row.min_price_per_meal_kobo ?? null;
+  if (!Number.isSafeInteger(discountBps) || discountBps < 0 || discountBps > 10_000) return null;
+  if (!Number.isSafeInteger(minMarginBps) || minMarginBps < 0 || minMarginBps > 9_999) return null;
+  const minPricePerMealKobo = minPrice === null ? null : safeKobo(minPrice);
+  if (minPrice !== null && minPricePerMealKobo === null) return null;
+  return Object.freeze({ discountBps, minMarginBps, minPricePerMealKobo });
+}
+
+/** Returns the items when every scheduled meal and option exists and is priced, otherwise null. */
+function priceableItems(items, catalog) {
+  for (const item of items) {
+    const product = catalog.get(item.productId);
+    if (!product) return null;
+    const variant = findMealVariant(product, item.variantId ?? null);
+    if (item.variantId && !variant) return null;
+    try {
+      mealPriceKobo(product, variant);
+    } catch {
+      return null;
+    }
+  }
+  return items;
+}
+
+/** Counts distinct meals (or options) in the items that have no cost price. */
+function missingCostCount(items, catalog, costs) {
+  if (!costs) return null;
+  const missing = new Set();
+  for (const item of items) {
+    const product = catalog.get(item.productId);
+    const key = product ? mealCostKey(product, findMealVariant(product, item.variantId ?? null)) : null;
+    if (key === null || !costs.has(key)) missing.add(key ?? `unknown:${item.productId}`);
+  }
+  return missing.size;
+}
+
+/**
+ * Prices a set of plan items for the admin and adds margin and warnings.
+ * Throws only on invalid inputs (callers check prices first).
+ */
+function pricedResult(items, { catalog, costs, settings }) {
+  const result = priceMealPlan({ items, catalog, costs, settings });
+  const costKnown = result.costTotalKobo !== null;
+  const marginBps = costKnown ? marginBasisPoints(result.subtotalKobo, result.costTotalKobo) : null;
+  const warnings = pricingFlagMessages(result.flags, {
+    appliedDiscountBps: result.appliedDiscountBps,
+    minMarginBps: settings.minMarginBps,
+    missingCostCount: missingCostCount(items, catalog, costs),
+  });
+  return Object.freeze({
+    mealsTotalKobo: result.mealsTotalKobo,
+    discountKobo: result.discountKobo,
+    subtotalKobo: result.subtotalKobo,
+    appliedDiscountBps: result.appliedDiscountBps,
+    discountLabel: formatBasisPointsPercent(result.appliedDiscountBps),
+    costTotalKobo: result.costTotalKobo,
+    marginBps,
+    marginLabel: costs === null ? "Unavailable (cost prices could not be loaded)" : marginLabel(marginBps, { costKnown }),
+    costsAvailable: costs !== null,
+    flags: result.flags,
+    warnings,
+  });
+}
+
+/**
+ * Previews what customers with no allergies pay for a plan: meals total,
+ * discount, customer price, cost total and margin % at the customer price,
+ * with the pricing flags as plain-language warnings. States:
+ * - "ready": priced (costs may be unavailable: then no margin rule is applied
+ *   and `costsAvailable` is false, so the admin is told the preview is partial);
+ * - "incomplete": the schedule is not full;
+ * - "unpriced": a scheduled meal or option has no price (or is missing);
+ * - "settings_unavailable": the pricing settings could not be read.
+ * `needsAttention` is true for incomplete or unpriced plans and for the
+ * margin and cost warnings.
+ *
+ * @param {ReturnType<typeof normalizePlan>} plan
+ * @param {{ catalog: import("@nuede/domain/meal-plan-substitution").MealCatalog, costs: Map<string, number>|null, settings: ReturnType<typeof pricingSettingsFromRow> }} context
+ */
+export function planPricingPreview(plan, { catalog, costs, settings }) {
+  if (!settings) {
+    return Object.freeze({ state: "settings_unavailable", needsAttention: false, message: "Meal plan pricing settings could not be loaded, so this plan's price can't be shown." });
+  }
+  const { filled, expected, complete } = scheduleCompletion(plan);
+  if (!complete) {
+    return Object.freeze({ state: "incomplete", needsAttention: true, message: `Fill every meal to see this plan's price: ${filled} of ${expected} filled.` });
+  }
+  const items = priceableItems(itemsWithinShape(plan.items, plan.durationDays, plan.includedSlots), catalog);
+  if (!items) {
+    return Object.freeze({ state: "unpriced", needsAttention: true, message: "Set a price for every meal in this plan to see its price." });
+  }
+  const price = pricedResult(items, { catalog, costs, settings });
+  const needsAttention = price.flags.some((flag) => ATTENTION_PRICING_FLAGS.includes(flag));
+  return Object.freeze({ state: "ready", needsAttention, ...price });
+}
+
+/**
+ * Summarises the pricing previews for the top of the Meal Plans page, e.g.
+ * "2 of 5 plans need attention".
+ *
+ * @param {Array<ReturnType<typeof planPricingPreview>>} previews
+ * @returns {Readonly<{ total: number, attention: number, tone: "success"|"warning"|"neutral", message: string }>}
+ */
+export function pricingAttentionSummary(previews = []) {
+  const total = previews.length;
+  if (previews.some((preview) => preview.state === "settings_unavailable")) {
+    return Object.freeze({ total, attention: 0, tone: "neutral", message: "Plan prices can't be shown because the meal plan pricing settings could not be loaded." });
+  }
+  const attention = previews.filter((preview) => preview.needsAttention).length;
+  const noun = total === 1 ? "plan" : "plans";
+  if (attention === 0) return Object.freeze({ total, attention, tone: "success", message: `All ${total} ${noun} meet your pricing rules.` });
+  return Object.freeze({ total, attention, tone: "warning", message: `${attention} of ${total} ${noun} ${attention === 1 ? "needs" : "need"} attention` });
+}
+
+/** Returns "Jollof Bowl (Rice)" for a meal and option from the admin lookup. */
+function mealLabel(lookup, productId, variantId) {
+  const product = lookup.get(productId);
+  if (!product) return "Unknown meal";
+  const variant = variantId ? (product.product_variants || []).find(({ id }) => id === variantId) : null;
+  return variant ? `${product.name} (${variant.name})` : product.name;
+}
+
+/**
+ * Runs the shared swap engine for a plan and a set of allergens, the way the
+ * server does at checkout, and returns the substituted schedule (with the
+ * storefront's "Swapped" / "Replaces …" wording), the slots that can't be
+ * made safe and the price after swaps.
+ *
+ * States: "ready", "incomplete" (schedule not full) and "unavailable" (a
+ * scheduled meal or option is no longer in the catalog). `price` is null when
+ * a meal is unpriced or the settings are unavailable.
+ *
+ * @param {ReturnType<typeof normalizePlan>} plan
+ * @param {{ lookup: Map<string, object>, catalog: import("@nuede/domain/meal-plan-substitution").MealCatalog, costs: Map<string, number>|null, settings: ReturnType<typeof pricingSettingsFromRow> }} context
+ * @param {string[]} allergies
+ */
+export function planAllergyCheck(plan, { lookup, catalog, costs, settings }, allergies = []) {
+  const { filled, expected, complete } = scheduleCompletion(plan);
+  if (!complete) return Object.freeze({ state: "incomplete", message: `Fill every meal first: ${filled} of ${expected} filled.` });
+  const items = itemsWithinShape(plan.items, plan.durationDays, plan.includedSlots);
+  let substitution;
+  try {
+    substitution = substitutePlanMeals({ items, catalog, allergies });
+  } catch {
+    return Object.freeze({ state: "unavailable", message: "A meal in this plan is no longer on the menu. Fix the plan's meals first." });
+  }
+  const unresolvedByKey = new Map(substitution.unresolved.map((slot) => [scheduleKey(slot.dayNumber, slot.mealSlot), slot]));
+  const rows = substitution.items.map((item) => {
+    const key = scheduleKey(item.dayNumber, item.mealSlot);
+    const unresolved = unresolvedByKey.get(key) || null;
+    const reason = item.reasonAllergens.length ? `contains ${allergenList(item.reasonAllergens).toLowerCase()}` : "allergen information not confirmed";
+    return Object.freeze({
+      key,
+      dayNumber: item.dayNumber,
+      mealSlot: item.mealSlot,
+      slotLabel: slotLabel(item.mealSlot),
+      meal: mealLabel(lookup, item.productId, item.variantId),
+      swapped: Boolean(item.replaced),
+      replacesText: item.replaced ? `Replaces ${mealLabel(lookup, item.replaced.productId, item.replaced.variantId)} · ${reason}` : null,
+      unresolvedText: unresolved
+        ? `Can't be made safe: ${unresolved.reason === "allergen" ? `contains ${allergenList(unresolved.allergens).toLowerCase()}` : "allergen information not confirmed"}`
+        : null,
+    });
+  });
+  let price = null;
+  if (settings) {
+    const swappedItems = substitution.items.map(({ dayNumber, mealSlot, productId, variantId }) => ({ dayNumber, mealSlot, productId, variantId }));
+    if (priceableItems(swappedItems, catalog)) price = pricedResult(swappedItems, { catalog, costs, settings });
+  }
+  return Object.freeze({
+    state: "ready",
+    allergies: Object.freeze(ALLERGEN_KEYS.filter((key) => allergies.includes(key))),
+    rows: Object.freeze(rows),
+    substitutionCount: substitution.substitutionCount,
+    unresolvedCount: substitution.unresolved.length,
+    planAllergens: substitution.planAllergens,
+    price,
+  });
+}
+
+/** Builds one coverage cell's visible text, accessible label and status. */
+function coverageCell(plan, allergen, catalog) {
+  const base = { allergen: allergen.key, allergenLabel: allergen.label };
+  const label = (text) => `${plan.name}, ${allergen.label}: ${text}`;
+  if (!scheduleCompletion(plan).complete) {
+    return Object.freeze({ ...base, status: "incomplete", count: 0, text: "—", label: label("schedule not complete") });
+  }
+  let substitution;
+  try {
+    substitution = substitutePlanMeals({ items: itemsWithinShape(plan.items, plan.durationDays, plan.includedSlots), catalog, allergies: [allergen.key] });
+  } catch {
+    return Object.freeze({ ...base, status: "unavailable", count: 0, text: "—", label: label("a scheduled meal is no longer on the menu") });
+  }
+  const unresolved = substitution.unresolved.length;
+  if (unresolved > 0) {
+    const text = `${unresolved} ${unresolved === 1 ? "slot" : "slots"} can't be made safe`;
+    return Object.freeze({ ...base, status: "unresolved", count: unresolved, text: `✗ ${text}`, label: label(text) });
+  }
+  const swaps = substitution.substitutionCount;
+  if (swaps > 0) {
+    const text = `${swaps} ${swaps === 1 ? "swap" : "swaps"}`;
+    return Object.freeze({ ...base, status: "swaps", count: swaps, text, label: label(text) });
+  }
+  return Object.freeze({ ...base, status: "clear", count: 0, text: "✓ no swaps", label: label("no swaps needed") });
+}
+
+/**
+ * Builds the coverage matrix: one row per plan (in the given order) and one
+ * cell per single allergen (in the canonical allergen order). Each cell is
+ * "✓ no swaps", "N swaps" or "✗ N slots can't be made safe", with an
+ * accessible text label. Deterministic: the same plans and catalog always
+ * give the same matrix.
+ *
+ * @param {Array<ReturnType<typeof normalizePlan>>} plans
+ * @param {{ catalog: import("@nuede/domain/meal-plan-substitution").MealCatalog }} context
+ */
+export function allergenCoverageMatrix(plans, { catalog }) {
+  return Object.freeze({
+    allergens: ALLERGENS,
+    rows: Object.freeze(plans.map((plan) => Object.freeze({
+      planId: plan.id,
+      planName: plan.name,
+      cells: Object.freeze(ALLERGENS.map((allergen) => coverageCell(plan, allergen, catalog))),
+    }))),
+  });
 }

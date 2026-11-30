@@ -143,7 +143,10 @@ test("a priced, complete, orderable and confirmed plan is ready to publish", () 
   assert.deepEqual(planStatusActions(plan, readiness).map(({ label, disabled }) => [label, disabled]), [["Publish", false], ["Mark sold out", false]]);
 });
 
-test("readiness lists every reason: price, schedule, unorderable meals, unconfirmed allergens", () => {
+// Meal Plan v2 (Cycle 11): a plan has no price of its own, so the old
+// "Set a price before publishing this plan." reason is gone; meal prices are
+// covered by the "Set a price for every meal…" reason (Cycle 11 tests).
+test("readiness lists every reason: schedule, unorderable meals, unconfirmed allergens", () => {
   const { plan, catalog } = setup(
     { soup: { status: "sold_out" }, rice: { allergens_confirmed: false } },
     { price_kobo: null, items: planRow().meal_plan_items.slice(0, 3).concat({ day_number: 2, meal_slot: "dinner", product_id: ids.soup, variant_id: null }).slice(1) },
@@ -151,7 +154,6 @@ test("readiness lists every reason: price, schedule, unorderable meals, unconfir
   const readiness = getPublishReadiness(plan, catalog);
   assert.equal(readiness.ready, false);
   assert.deepEqual(readiness.reasons, [
-    "Set a price before publishing this plan.",
     "Fill every meal before publishing: 3 of 4 filled.",
     "Pepper Soup is not currently orderable (Sold out) on day 2 dinner.",
     "Confirm the allergen information for Build a Bowl (Rice) on the Menu page.",
@@ -218,14 +220,15 @@ test("meal choices group by category, hide archived meals unless scheduled and p
   assert.equal(initialVariantId({ ...bowl, product_variants: [bowl.product_variants[0]] }), ids.rice);
 });
 
-test("details form keeps the slug read-only data and writes only editable columns in kobo", () => {
+// Meal Plan v2 (Cycle 11): the details form has no price; the deprecated
+// meal_plans.price_kobo column is never read into the form or written.
+test("details form keeps the slug read-only data and writes only editable columns", () => {
   const values = planToDetailsFormValues(planRow({ price_kobo: 4_550_050, goal_keys: ["eat_better", "lose_weight"] }));
-  assert.equal(values.priceNgn, "45500.50");
+  assert.equal("priceNgn" in values, false);
   assert.deepEqual(values.goalKeys, ["lose_weight", "eat_better"]);
-  const parsed = mealPlanAdminFormSchema.parse({ ...values, name: " Nuede Lean ", priceNgn: "45000" });
-  assert.deepEqual(detailsFormToRecord(parsed), { name: "Nuede Lean", tagline: "", description: "", price_kobo: 4_500_000, goal_keys: ["lose_weight", "eat_better"] });
-  assert.equal(mealPlanAdminFormSchema.safeParse({ ...values, status: "available", priceNgn: "" }).success, false, "a visible plan keeps a price");
-  assert.equal(detailsFormToRecord({ ...parsed, priceNgn: "" }).price_kobo, null);
+  const parsed = mealPlanAdminFormSchema.parse({ ...values, name: " Nuede Lean " });
+  assert.deepEqual(detailsFormToRecord(parsed), { name: "Nuede Lean", tagline: "", description: "", goal_keys: ["lose_weight", "eat_better"] });
+  assert.equal(mealPlanAdminFormSchema.safeParse({ ...values, status: "available" }).success, true, "a visible plan needs no price");
 });
 
 test("recommendation preview never recommends a conflicting or unready plan", () => {
@@ -256,7 +259,9 @@ test("recommendation preview never recommends a conflicting or unready plan", ()
   assert.equal(hiddenOnly.recommended, null);
   assert.deepEqual(hiddenOnly.ranked.map(({ excludedReason }) => excludedReason), ["Hidden", "Hidden"]);
 
-  const unready = previewRecommendation([normalizePlan({ ...buildRow, price_kobo: null }), plans[0]], catalog, { goal: "build_muscle" });
+  // Meal Plan v2 (Cycle 11): plans have no price of their own, so an
+  // incomplete schedule is what makes this plan unready.
+  const unready = previewRecommendation([normalizePlan({ ...buildRow, meal_plan_items: buildRow.meal_plan_items.slice(1) }), plans[0]], catalog, { goal: "build_muscle" });
   assert.equal(unready.recommended.plan.name, "Nuede Lean");
   assert.equal(unready.ranked.find(({ plan }) => plan.name === "Nuede Build").excludedReason, "Not ready to publish");
 });

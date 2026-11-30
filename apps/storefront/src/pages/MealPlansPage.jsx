@@ -7,22 +7,30 @@ import { Button } from "../components/ui/Button.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/FeedbackStates.jsx";
 import { PageHeader } from "../components/ui/Surface.jsx";
 import { nutritionDisclaimer } from "../features/content/config/storefrontContent.js";
+import { plansListIntro } from "../features/meal-plans/config/mealPlanCopy.js";
 import { PlanCard } from "../features/meal-plans/components/PlanCard.jsx";
 import { PlanQuiz } from "../features/meal-plans/components/PlanQuiz.jsx";
 import { PlanRecommendation } from "../features/meal-plans/components/PlanRecommendation.jsx";
 import { useMealPlans } from "../features/meal-plans/hooks/useMealPlans.js";
+import { useMealPlanQuotes } from "../features/meal-plans/hooks/useMealPlanQuotes.js";
 import { useMealPlanSelection } from "../features/meal-plans/hooks/useMealPlanSelection.js";
-import { recommendForAnswers } from "../features/meal-plans/utils/mealPlanModel.js";
+import { buildMealCatalog, previewPlanSubstitution, resolutionSummary } from "../features/meal-plans/utils/mealPlanCatalog.js";
+import { needsDietitian, recommendForAnswers } from "../features/meal-plans/utils/mealPlanModel.js";
+
+const noAllergies = Object.freeze([]);
 
 /**
  * Renders the meal plans page: the two-question quiz, the safe recommendation
- * (or dietitian guidance when every plan conflicts), and every published plan.
+ * (or dietitian guidance when no plan can be made safe), and every published
+ * plan. Meal Plan v2: allergen swaps are previewed instantly in the browser
+ * with the shared engine against the cached menu, and every plan's price is
+ * the server quote with no allergies (one batch request), never a fixed price.
  * The full plan list only appears once the quiz is answered or skipped, so
  * customers meet the questions first. With no published plans it says the plans are
  * being prepared.
  */
 export function MealPlansPage() {
-  const { plans, isPending, isError, refetch } = useMealPlans();
+  const { plans, isPending, isError, refetch, menuQuery } = useMealPlans();
   const { selection, ready, update } = useMealPlanSelection();
   const [view, setView] = useState(null);
   const [skipped, setSkipped] = useState(false);
@@ -31,14 +39,26 @@ export function MealPlansPage() {
   // Customers who have answered before go straight to their result.
   const currentView = view ?? (ready && selection.goal ? "result" : "quiz");
   const answers = useMemo(() => ({ goal: selection.goal, allergies: selection.allergies, otherAllergies: selection.otherAllergies }), [selection.goal, selection.allergies, selection.otherAllergies]);
-  const result = useMemo(() => recommendForAnswers(plans, answers), [plans, answers]);
+  const catalog = useMemo(() => buildMealCatalog(menuQuery.data || []), [menuQuery.data]);
+  // Instant local swap preview for the customer's allergies (no prices, no costs).
+  const resolutions = useMemo(() => {
+    if (!answers.allergies.length) return null;
+    const entries = plans.flatMap((plan) => {
+      const summary = resolutionSummary(previewPlanSubstitution(plan, catalog, answers.allergies));
+      return summary ? [[plan.id, summary]] : [];
+    });
+    return new Map(entries);
+  }, [plans, catalog, answers.allergies]);
+  const result = useMemo(() => recommendForAnswers(plans, answers, resolutions), [plans, answers, resolutions]);
+  const planIds = useMemo(() => plans.map((plan) => plan.id), [plans]);
+  const prices = useMealPlanQuotes(planIds, noAllergies);
   const showResult = currentView === "result";
   // The plan list stays hidden until the customer answers or skips the quiz.
   const showAllPlans = showResult || skipped;
   let announcement = "";
   if (showResult) {
     if (result.recommended) announcement = `We recommend ${result.recommended.name}. ${result.reason}.`;
-    else if (result.allPlansConflict) announcement = "Every plan contains one of your allergens. Please call our dietitian before ordering.";
+    else if (needsDietitian(result)) announcement = "We can't make any plan safe for your allergies. Please call our dietitian before ordering.";
     else announcement = "No plan is available to order right now.";
   }
 
@@ -68,17 +88,17 @@ export function MealPlansPage() {
         <>
           <div className="mt-8">
             {showResult
-              ? <PlanRecommendation result={result} answers={answers} headingRef={resultHeadingRef} onChangeAnswers={() => setView("quiz")} />
+              ? <PlanRecommendation result={result} answers={answers} headingRef={resultHeadingRef} onChangeAnswers={() => setView("quiz")} priceEntry={result.recommended ? prices.entry(result.recommended.id) : null} onRetryPrice={() => prices.refetch()} />
               : <PlanQuiz key={ready ? "saved-answers" : "initial-answers"} initialAnswers={answers} answered={ready && Boolean(selection.goal)} onComplete={completeQuiz} onSkip={skipQuiz} />}
           </div>
           <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
           {showAllPlans ? <section id="all-plans" className="mt-12 scroll-mt-24" aria-labelledby="all-plans-title">
             <h2 id="all-plans-title" ref={allPlansHeadingRef} tabIndex="-1" className="scroll-mt-24 font-display text-3xl text-brand-950 outline-none sm:text-4xl">All meal plans</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Every plan is a fixed menu with a set price. Open a plan to see each day's meals, choose your start date and continue to checkout.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{plansListIntro}</p>
             <ul className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3" aria-label="Nuede meal plans">
               {plans.map((plan) => (
                 <li key={plan.id}>
-                  <PlanCard plan={plan} conflicts={result.conflictsById.get(plan.id) || []} recommended={showResult && result.recommended?.id === plan.id} />
+                  <PlanCard plan={plan} priceEntry={prices.entry(plan.id)} onRetryPrice={() => prices.refetch()} resolution={showResult ? resolutions?.get(plan.id) ?? null : null} recommended={showResult && result.recommended?.id === plan.id} />
                 </li>
               ))}
             </ul>

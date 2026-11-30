@@ -1,5 +1,26 @@
 # Requirement traceability
 
+## Meal Plan v2 (Cycles 6–12)
+
+Requirements MP2-1 to MP2-16 are defined in [FEATURES.md](FEATURES.md#meal-plan-v2--allergen-substitution-dynamic-pricing-and-margin-protection-cycles-612). "Browser" means mocked Supabase HTTP with the real apps and, from Cycle 12, the real server quote and order code. It is not database or hosted proof. The pgTAP suites `016`–`018` have run only in a PGlite stand-in, never on real Supabase (no Docker in any cycle).
+
+| Req | Node tests (`scripts/`) | Browser / other evidence |
+|---|---|---|
+| MP2-1 | `verify-meal-plans-cycle8.test.js` (rules, ranking, determinism); `verify-meal-plans-cycle10.test.js` (browser catalog = server on 400 random catalogs); `verify-meal-plans-cycle11.test.js` (admin matrix = server quote) | `verify-meal-plans-v2-browser.mjs` step 2; `verify-meal-plans-cycle10-browser.mjs` |
+| MP2-2 | `verify-meal-plans-cycle8.test.js` and `verify-meal-plans-cycle9.test.js` safety properties (2,500 and 600 cases by default; **10,000 each in Cycle 12** with `NUEDE_SAFETY_CASES=10000`); cycle 9 injected-bad-result tests | `verify-meal-plans-v2-browser.mjs` step 4 (UI and crafted server request); `017_meal_plan_v2_orders.test.sql` NOT RUN on Supabase |
+| MP2-3 | `verify-meal-plans-cycle10.test.js` | `verify-meal-plans-v2-browser.mjs` step 4; `verify-cycle18-browser.mjs` meal-plan journeys |
+| MP2-4 | `verify-meal-plans-cycle9.test.js` (persisted swap fields, WhatsApp block); `verify-meal-plans-cycle11.test.js` (`orderItemSwap`) | `verify-meal-plans-v2-browser.mjs` steps 2 and 6 |
+| MP2-5 | `verify-meal-plans-cycle8.test.js` (seven worked examples, A2) | `verify-meal-plans-v2-browser.mjs` steps 2–3 |
+| MP2-6 | `verify-meal-plans-cycle9.test.js` (stale signature → 409 for price, sell-out and rule changes); `verify-meal-plans-cycle10.test.js` | `verify-meal-plans-v2-browser.mjs` step 5 |
+| MP2-7 | `verify-meal-plans-cycle9.test.js`, `verify-cycle14-paystack.test.js` (amount = persisted total), `verify-meal-plans-cycle12.test.js` (Paystack init amount) | `verify-meal-plans-v2-browser.mjs` steps 2–3 |
+| MP2-8, MP2-9 | `verify-meal-plans-cycle7.test.js` (percent↔bps), `verify-meal-plans-cycle8.test.js` (rounding, floor) | `verify-meal-plans-v2-browser.mjs` step 1 (saved as 1000/2000 bps) |
+| MP2-10 | `verify-meal-plans-cycle7.test.js` (payloads, roles); `verify-meal-plans-cycle12.test.js` (real migration chain: `anon` denied, non-admin sees no rows, owner reads) | `verify-meal-plans-v2-browser.mjs` step 1; `016` pgTAP NOT RUN on Supabase; `test:security:cycle3` additions NOT RUN |
+| MP2-11 | `verify-meal-plans-cycle8.test.js` (3,000-case margin property), `verify-meal-plans-cycle9.test.js` (margin cases 2–4) | `verify-meal-plans-cycle11-browser.mjs` (warnings) |
+| MP2-12 | `verify-meal-plans-cycle9.test.js` (`toPublicQuote` keys); `verify-meal-plans-cycle12.test.js` (quote, WhatsApp and Paystack responses; guest-readable columns and functions on the replayed chain; Realtime; cost-boundary scan) | `npm run test:secrets` and the storefront build scan; `verify-meal-plans-v2-browser.mjs` scans every storefront response |
+| MP2-13, MP2-14 | `verify-meal-plans-cycle7.test.js` | `verify-meal-plans-v2-browser.mjs` step 1 |
+| MP2-15 | `verify-meal-plans-cycle11.test.js` | `verify-meal-plans-cycle11-browser.mjs` |
+| MP2-16 | `verify-meal-plans-cycle11.test.js` | `verify-meal-plans-cycle11-browser.mjs`; `verify-meal-plans-v2-browser.mjs` step 6; `018` pgTAP NOT RUN on Supabase |
+
 ## Public-view advisor follow-up
 
 Required: public checkout options/published stories without private metadata or privileged view execution → implemented in migration `20260904000400_use_invoker_public_views.sql` with invoker views, column grants and guest-only policies → seven embedded PostgreSQL checks PASS; full Node suite 179 PASS; hosted application/advisor rescan NOT RUN. See [evidence](PUBLIC-VIEW-SECURITY.md).

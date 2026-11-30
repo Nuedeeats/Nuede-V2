@@ -39,4 +39,23 @@ Later RLS policies, Storage setup, analytics views, and commerce functions do no
 
 - `20261103000300_admin_orders_meal_plan_fields.sql` (fixed meal plans, Cycle 4) drops and recreates `list_admin_orders` with the same arguments, guards, filters, search, page cap and grants, adding `meal_plan_name` and `has_allergies` (listed allergens or non-blank "other" text) to its result.
 
-The complete chain has 23 migrations. The public-view migration passes focused embedded PostgreSQL tests; full Supabase migration/pgTAP and hosted verification are still required. Follow `docs/DEPLOYMENT.md`; only the explicit menu import migration contains production catalog data, while `seed.sql` remains local development data.
+- `20261126000100_harden_payment_integrity.sql` adds refund tracking (`payments.refunded_kobo`, the RLS-protected `payment_refunds` table) and payment-integrity hardening.
+- `20261130000100_meal_plan_v2_foundation.sql` (Meal Plan v2, Cycle 6) is additive. It adds:
+  - `products.meal_slots`, backfilled from current schedules (the client must review it), with meal-slot edits audited;
+  - the admin-only `meal_costs` table (per standard meal or per grouped option; no guest access; not in Realtime);
+  - the `meal_plan_pricing_settings` singleton (discount and minimum margin in basis points, optional minimum price per meal);
+  - `private.can_manage_meal_plan_pricing()` (owner/admin, assumption A11);
+  - trusted audit events;
+  - nullable pricing-snapshot columns on `orders` and swap columns on `order_items`, with consistency checks.
+
+  `create_order_atomic` and the publish guard are unchanged.
+- `20261130000200_meal_plan_v2_orders.sql` (Meal Plan v2, Cycle 9; release only with cycles 10–12):
+  - redefines `create_order_atomic` from its `20261103000100` version to store the pricing snapshot and swap fields, and to reject an inconsistent discount, a swap count that disagrees with the swapped lines, a swap on a cart line, a "swap" to the same meal, or a swap reason the customer never declared;
+  - drops `meal_plans_visible_price_required` and comments `meal_plans.price_kobo` as deprecated;
+  - redefines `private.meal_plan_publish_problem` (same signature) so a plan no longer needs its own price, but every scheduled meal or option must be priced.
+- `20261130000300_meal_plan_v2_admin_visibility.sql` (Meal Plan v2, Cycle 11; release only with cycles 9, 10 and 12). Admin-only reporting; no public object, policy or grant changes:
+  - appends `meals_total_kobo`, `discount_kobo` and `orders_with_swaps` to `private.meal_plan_sales` (existing columns, privileges and private-view pattern unchanged);
+  - redefines `get_admin_sales_analytics` from its `20261103000200` version, adding those three values to each `meal_plan_sales` entry (no cost or margin data);
+  - drops and recreates `list_admin_orders` from its `20261103000300` version with the same arguments, guards, filters and grants, adding `meal_plan_substitution_count` for the Orders list "Allergy swaps" badge.
+
+The complete chain has 27 migrations. The public-view migration passes focused embedded PostgreSQL tests; full Supabase migration/pgTAP and hosted verification are still required. Follow `docs/DEPLOYMENT.md`; only the explicit menu import migration contains production catalog data, while `seed.sql` remains local development data.

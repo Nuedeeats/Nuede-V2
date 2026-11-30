@@ -118,6 +118,38 @@ export function getMostOrderedMeal(productSales) {
   }, null);
 }
 
+/** Parses a kobo amount from the analytics payload (digit text or safe integer) as BigInt; anything else is 0. */
+function koboBigInt(value) {
+  if (typeof value === "string" && /^\d+$/.test(value)) return BigInt(value);
+  if (Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+  return 0n;
+}
+
+/**
+ * Meal Plan v2: totals the per-plan meal-plan sales rows for the "Meal plan
+ * discounts given" figure. Exact BigInt sums returned as kobo text. Rows
+ * from before v2 have no meals-total or discount and add zero.
+ *
+ * @param {Array<{ paid_orders?: number, meals_total_kobo?: string, discount_kobo?: string, orders_with_swaps?: number }>|undefined} rows
+ * @returns {{ discountKobo: string, mealsTotalKobo: string, paidOrders: number, ordersWithSwaps: number, available: boolean }}
+ */
+export function mealPlanDiscountSummary(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  let discount = 0n;
+  let mealsTotal = 0n;
+  let paidOrders = 0;
+  let ordersWithSwaps = 0;
+  for (const row of list) {
+    discount += koboBigInt(row?.discount_kobo);
+    mealsTotal += koboBigInt(row?.meals_total_kobo);
+    paidOrders += Number(row?.paid_orders || 0);
+    ordersWithSwaps += Number(row?.orders_with_swaps || 0);
+  }
+  // Older RPC responses (before the Cycle 11 migration) lack the new keys.
+  const available = list.length === 0 || list.some((row) => row && "discount_kobo" in row);
+  return { discountKobo: discount.toString(), mealsTotalKobo: mealsTotal.toString(), paidOrders, ordersWithSwaps, available };
+}
+
 /** Converts stored payment-method codes to admin-facing labels. */
 export function paymentMethodLabel(value) {
   return value === "paystack" ? "Paystack" : humanizeOrderValue(value);

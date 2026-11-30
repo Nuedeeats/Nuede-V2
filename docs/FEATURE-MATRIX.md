@@ -218,3 +218,26 @@ Source: `nuede_v2_complete_feature_specification.pdf`, 212 numbered requirements
 | 210 | Discount System Ready | Future-compatible architecture only; no customer accounts, tracking, discounts or inventory scope added | Architectural review; future product features intentionally not implemented for V2 launch |
 | 211 | Inventory Ready | Future-compatible architecture only; no customer accounts, tracking, discounts or inventory scope added | Architectural review; future product features intentionally not implemented for V2 launch |
 | 212 | Expanded Analytics Ready | Future-compatible architecture only; no customer accounts, tracking, discounts or inventory scope added | Architectural review; future product features intentionally not implemented for V2 launch |
+
+## Meal Plan v2 requirements (MP2-1 – MP2-16)
+
+The numbered requirements are defined in [FEATURES.md](FEATURES.md#meal-plan-v2--allergen-substitution-dynamic-pricing-and-margin-protection-cycles-612). They supersede the fixed-plan-price and acknowledge-to-order-anyway parts of the earlier meal-plan rows (10, 27–42 and 105, as replaced by the fixed meal plans). The test evidence is in [TRACEABILITY.md](TRACEABILITY.md#meal-plan-v2-cycles-612).
+
+| Spec | Required | Implemented / mapped location | Tested / remaining evidence |
+|---|---|---|---|
+| MP2-1 | Deterministic allergen swaps | `packages/domain/src/mealPlanSubstitution.js`; server `_shared/order/mealPlanQuote.js`; storefront `mealPlanCatalog.js`; admin `mealPlanAdminModel.js` | Cycle 8/10/11 engine, parity and determinism tests; Cycle 12 browser journey |
+| MP2-2 | Safety invariant | Engine + defensive re-check `assertResolvedPlanSafe` (`_shared/order/mealPlan.js`) + `create_order_atomic` checks | Cycle 8 and 9 property tests (10,000 cases each in Cycle 12); `017` pgTAP NOT RUN on real Supabase |
+| MP2-3 | Swaps and blocked slots shown; checkout blocked | Storefront `PlanSchedule`, `UnresolvedSlotsAlert`, `MealPlanDetailPage`, `MealPlanCheckoutSection` | Cycle 10 tests and browser; Cycle 12 journey step 4; Cycle 18 suite |
+| MP2-4 | Swaps on order lines, WhatsApp and admin | `snapshots.js`, `persistence.js`, `whatsapp.js`, admin `OrderDetailSections` | Cycle 9/11 tests; Cycle 12 journey steps 2 and 6 |
+| MP2-5 | Calculated plan price | `packages/domain/src/mealPlanPricing.js` (`priceMealPlan`) | Cycle 8 worked examples and property test |
+| MP2-6 | Server quote and 409 reconfirm | `quote-meal-plan` function; `resolveFixedMealPlan` signature check; storefront `useMealPlanCheckoutQuote` | Cycle 9/10 tests; Cycle 12 journey step 5 |
+| MP2-7 | Price breakdown; Paystack amount | `PlanPrice.jsx`, `CheckoutReview.jsx`, `whatsapp.js`, `initialize-paystack` | Cycle 9/10/14 tests; Cycle 12 journey steps 2–3 |
+| MP2-8 | Discount 0–50%, bps, A3 rounding | `meal_plan_pricing_settings` checks; `percentToBasisPoints`; `priceMealPlan` | Cycle 6 pgTAP (PGlite only), Cycle 7/8 tests |
+| MP2-9 | Minimum price per meal | `priceMealPlan` floor | Cycle 8 tests |
+| MP2-10 | Admin-only cost prices | `meal_costs` (RLS, column grants, audit); admin `CostPriceField` | Cycle 6 pgTAP (PGlite only); Cycle 12 chain replay denies `anon` |
+| MP2-11 | Margin rules and flags | `priceMealPlan` flags; `orders.meal_plan_pricing_flags` | Cycle 8 property test; Cycle 9 margin cases |
+| MP2-12 | No cost or margin data in public | `toPublicQuote` allowlist; `storefront-cost-boundary.mjs` in the build and `test:secrets` | Cycle 9 key test; Cycle 12 response scans, chain replay and journey response scan; hosted probes NOT RUN |
+| MP2-13 | Slot tags and data gaps | `MealSlotFields`, Menu gaps panel and filter | Cycle 7 tests; Cycle 12 journey step 1 |
+| MP2-14 | Pricing settings panel | `features/meal-plan-pricing` | Cycle 7 tests; Cycle 12 journey step 1 |
+| MP2-15 | Plan pricing preview, coverage matrix, allergy check | `MealPlansPage`, `MealPlanPricingSummary`, `AllergenCoverageMatrix`, `MealPlanAllergyCheckDialog` | Cycle 11 tests and browser |
+| MP2-16 | Orders and analytics visibility | `ordersApi.js`, `OrderDetailSections`, `OrdersList`, analytics | Cycle 11 tests and browser; Cycle 12 journey step 6; `018` pgTAP NOT RUN on real Supabase |

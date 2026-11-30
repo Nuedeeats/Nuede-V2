@@ -54,7 +54,13 @@ export function findAllergyConflicts(planAllergens = [], allergies = []) {
 /**
  * Returns whether the customer must see allergy guidance and acknowledge it.
  * Free-text "other" allergies always require guidance because they cannot be
- * checked against the plan automatically (assumption A4).
+ * checked against the plan automatically (Meal Plan v2 assumption A9).
+ *
+ * Meal Plan v2 (Cycle 9): the server is driven by "other" allergies alone and
+ * calls this with `conflicts: []`, because selected allergens are swapped out
+ * (or the order is rejected) and can no longer be acknowledged away. The
+ * `conflicts` argument is kept, unchanged, only for the pre-v2 storefront
+ * preview until Cycle 10 moves it to the server quote.
  */
 export function requiresAllergyGuidance({ conflicts = [], otherAllergies = "" } = {}) {
   return conflicts.length > 0 || String(otherAllergies ?? "").trim() !== "";
@@ -65,38 +71,75 @@ function isRecommendable(plan) {
   return plan.status === "available" && plan.isOrderable !== false;
 }
 
+/** Validates a plan's optional substitution summary, or throws. */
+function readResolution(resolution) {
+  const { unresolvedCount, substitutionCount } = resolution ?? {};
+  if (!Number.isSafeInteger(unresolvedCount) || unresolvedCount < 0
+    || !Number.isSafeInteger(substitutionCount) || substitutionCount < 0) {
+    throw new RangeError("A plan resolution needs non-negative unresolvedCount and substitutionCount.");
+  }
+  return { unresolvedCount, substitutionCount };
+}
+
 /**
  * Ranks plans for a customer's goal and declared allergies.
- * Order: plans without conflicts, then plans matching the goal, then lowest
- * `sortOrder`. `recommended` is the first ranked plan that is available and
- * has no conflicts; it is never a plan containing a declared allergen.
- * `allPlansConflict` is true when at least one plan is orderable and every
- * orderable plan conflicts, which is when the dietitian guidance is shown.
- * Plans need `{ id, status, sortOrder, goalKeys, allergens }`; an optional
- * `isOrderable: false` excludes a plan whose meals are unavailable.
+ *
+ * Without `resolution` (the fixed-plan behaviour): plans without conflicts,
+ * then plans matching the goal, then lowest `sortOrder`. `recommended` is the
+ * first ranked plan that is available and has no conflicts; it is never a
+ * plan containing a declared allergen. `allPlansConflict` is true when at
+ * least one plan is orderable and every orderable plan conflicts, which is
+ * when the dietitian guidance is shown. Plans need `{ id, status, sortOrder,
+ * goalKeys, allergens }`; an optional `isOrderable: false` excludes a plan
+ * whose meals are unavailable.
+ *
+ * Meal Plan v2: a plan may carry `resolution: { unresolvedCount,
+ * substitutionCount }` from `substitutePlanMeals` for the same allergies.
+ * Such a plan is blocked only by unresolved slots (its conflicts are swapped
+ * away), and is recommendable when orderable with `unresolvedCount === 0`.
+ * Ranking becomes: not blocked, goal match, fewer substitutions, then
+ * `sortOrder`. When any plan carries `resolution`, each entry gains
+ * `unresolvedCount` and `substitutionCount` (null for plans without one), and
+ * the result gains `allPlansUnresolvable`: at least one plan is orderable and
+ * every orderable plan has unresolved slots. Plans without `resolution` keep
+ * the conflict rule. When no plan carries `resolution`, the output is
+ * exactly what it was before Meal Plan v2.
  */
 export function recommendMealPlan(plans = [], { goal = null, allergies = [] } = {}) {
+  const withResolution = plans.some((plan) => plan?.resolution !== undefined && plan?.resolution !== null);
   const ranked = plans.map((plan) => {
     const conflicts = findAllergyConflicts(plan.allergens ?? [], allergies);
-    return Object.freeze({
+    const resolution = plan.resolution === undefined || plan.resolution === null ? null : readResolution(plan.resolution);
+    const blocked = resolution ? resolution.unresolvedCount > 0 : conflicts.length > 0;
+    const entry = {
       plan,
       conflicts,
       matchesGoal: goal !== null && (plan.goalKeys ?? []).includes(goal),
-      recommendable: isRecommendable(plan) && conflicts.length === 0,
-    });
+      recommendable: isRecommendable(plan) && !blocked,
+    };
+    if (withResolution) {
+      entry.unresolvedCount = resolution?.unresolvedCount ?? null;
+      entry.substitutionCount = resolution?.substitutionCount ?? null;
+    }
+    return { entry: Object.freeze(entry), blocked, substitutions: resolution?.substitutionCount ?? 0, unresolvable: Boolean(resolution && blocked) };
   }).sort((left, right) => (
-    Number(left.conflicts.length > 0) - Number(right.conflicts.length > 0)
-    || Number(right.matchesGoal) - Number(left.matchesGoal)
-    || (left.plan.sortOrder ?? 0) - (right.plan.sortOrder ?? 0)
+    Number(left.blocked) - Number(right.blocked)
+    || Number(right.entry.matchesGoal) - Number(left.entry.matchesGoal)
+    || left.substitutions - right.substitutions
+    || (left.entry.plan.sortOrder ?? 0) - (right.entry.plan.sortOrder ?? 0)
   ));
 
-  const orderable = ranked.filter(({ plan }) => isRecommendable(plan));
-  const recommended = ranked.find((entry) => entry.recommendable) ?? null;
-  return Object.freeze({
-    recommended,
-    ranked: Object.freeze(ranked),
-    allPlansConflict: orderable.length > 0 && orderable.every(({ conflicts }) => conflicts.length > 0),
-  });
+  const entries = ranked.map(({ entry }) => entry);
+  const orderable = ranked.filter(({ entry }) => isRecommendable(entry.plan));
+  const result = {
+    recommended: entries.find((entry) => entry.recommendable) ?? null,
+    ranked: Object.freeze(entries),
+    allPlansConflict: orderable.length > 0 && orderable.every(({ entry }) => entry.conflicts.length > 0),
+  };
+  if (withResolution) {
+    result.allPlansUnresolvable = orderable.length > 0 && orderable.every(({ unresolvable }) => unresolvable);
+  }
+  return Object.freeze(result);
 }
 
 /** Parses strict YYYY-MM-DD calendar text into UTC parts, or throws. */

@@ -164,6 +164,14 @@ try {
   expectDatabaseDenial(await anonClient.from("orders").insert({}), "anonymous arbitrary order insert");
   expectDatabaseDenial(await anonClient.from("payments").update({ status: "paid" }).eq("order_id", testOrderId), "anonymous payment mutation");
   expectDatabaseDenial(await anonClient.from("checkout_settings").update({ paystack_enabled: false }).eq("id", true), "anonymous checkout-settings mutation");
+  // Meal Plan v2 (Cycle 12): cost prices, pricing rules and the v2 order
+  // snapshot columns are admin/server-only.
+  expectDatabaseDenial(await anonClient.from("meal_costs").select("*"), "anonymous meal-cost read");
+  expectDatabaseDenial(await anonClient.from("meal_costs").select("cost_kobo"), "anonymous cost_kobo read");
+  expectDatabaseDenial(await anonClient.from("meal_plan_pricing_settings").select("*"), "anonymous pricing-settings read");
+  expectDatabaseDenial(await anonClient.from("meal_plan_pricing_settings").update({ discount_bps: 5000 }).eq("id", true), "anonymous pricing-settings mutation");
+  expectDatabaseDenial(await anonClient.from("orders").select("meal_plan_cost_total_kobo,meal_plan_pricing_flags,meal_plan_discount_kobo"), "anonymous v2 order pricing read");
+  expectDatabaseDenial(await anonClient.from("order_items").select("replaced_product_name,substitution_allergens"), "anonymous v2 swap-line read");
 
   const nonAdminClient = await signIn(url, anonKey, nonAdmin.email, password);
   assert.equal(expectSuccess(await nonAdminClient.from("admin_users").select("id"), "non-admin own authorization lookup").length, 0);

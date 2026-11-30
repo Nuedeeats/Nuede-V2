@@ -37,9 +37,15 @@ assert.doesNotMatch(mealPlans, /Coming soon|href="\/planner"|Build your meal pla
 const planSlugs = [...sitemap.matchAll(/\/meal-plans\/([a-z0-9-]+)<\/loc>/g)].map((match) => match[1]);
 if (planSlugs.length === 0) assert.match(mealPlans, /Our meal plans are being prepared\./);
 for (const slug of planSlugs) {
-  assert.match(mealPlans, new RegExp(`href="/meal-plans/${slug}"`), `meal plans page links to ${slug}`);
+  // Meal Plan v2 (Cycle 12, agreed): /meal-plans is quiz-first and shows the
+  // plan list only after the quiz is answered or skipped, so its prerendered
+  // HTML need not link each plan. Plans are discovered through the sitemap
+  // (asserted by `planSlugs` above) and must each have an indexable page.
   const planHtml = await readFile(path.join(dist, "meal-plans", slug, "index.html"), "utf8");
-  for (const pattern of [/"@type":"Product"/, /"priceCurrency":"NGN"/, /<h1/, /Day-by-day menu/]) assert.match(planHtml, pattern, `${slug} plan page`);
+  for (const pattern of [/"@type":"Product"/, /<h1/, /Day-by-day menu/]) assert.match(planHtml, pattern, `${slug} plan page`);
+  // Meal Plan v2 (Cycle 10): a plan has no fixed price (each customer is quoted
+  // by the server after allergen swaps), so no Offer price may be published.
+  assert.doesNotMatch(planHtml, /"priceCurrency"|"price":/, `${slug} plan page publishes no fixed Offer price`);
   assert.doesNotMatch(planHtml, /<meta name="robots" content="noindex/, `${slug} plan page is indexable`);
 }
 assert.match(await readFile(path.join(dist, "planner", "index.html"), "utf8"), /noindex,follow/);

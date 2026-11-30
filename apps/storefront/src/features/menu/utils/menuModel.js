@@ -1,5 +1,5 @@
 import { calculateNutrition, NUTRITION_STATUS } from "@nuede/domain/nutrition";
-import { ALLERGEN_KEYS } from "@nuede/validation/meal-plans";
+import { ALLERGEN_KEYS, MEAL_SLOT_KEYS } from "@nuede/validation/meal-plans";
 
 export const HIGH_PROTEIN_MINIMUM_GRAMS = 30;
 
@@ -48,6 +48,15 @@ function normalizedAllergens(row) {
   const keys = Array.isArray(row?.allergens) ? row.allergens : [];
   return [...new Set(keys)].filter((key) => allergenOrder.has(key))
     .sort((left, right) => allergenOrder.get(left) - allergenOrder.get(right));
+}
+
+/**
+ * Returns the meal slots a meal may be swapped into (Meal Plan v2): unique,
+ * known keys in breakfast, lunch, dinner, snack order. Options inherit them.
+ */
+function normalizedMealSlots(row) {
+  const present = new Set(Array.isArray(row?.meal_slots) ? row.meal_slots : []);
+  return MEAL_SLOT_KEYS.filter((key) => present.has(key));
 }
 
 /** Converts one embedded variant row to the storefront model. */
@@ -175,6 +184,7 @@ export function normalizeMenuProduct(product, imageUrlForPath = () => "") {
     updatedAt: product.updated_at || null,
     allergens: normalizedAllergens(product),
     allergensConfirmed: product.allergens_confirmed === true,
+    mealSlots: normalizedMealSlots(product),
   };
 }
 

@@ -1,3 +1,30 @@
+# Meal Plan v2 quote latency (Cycle 12)
+
+Recorded 30 November 2026 with `node scripts/measure-meal-plan-quote.mjs`. The raw report is written to the git-ignored `coverage/meal-plans-v2/quote-latency.json`.
+
+**Method.**
+- The script replays the real migration chain and `supabase/seed.sql` in PGlite (embedded PostgreSQL 18.3, in-process). The seed ships the five plans hidden and empty, so the script gives them full schedules from the seeded meals (75 plan items in total) and publishes them.
+- It then times the real `quote-meal-plan` work (`quoteMealPlans` → `loadMealPlanQuoteContext` → swap and pricing engines → `toPublicQuote`). Queries run over SQL as `service_role` through a minimal read-only supabase-js stand-in.
+- Seeded catalog: 41 products (4 available), 3 options and 6 cost rows.
+- Windows laptop, Node 24, 50 runs per warm case.
+
+| Case | Median | Max | Queries |
+|---|---:|---:|---:|
+| Cold (first quote in a fresh process: module JIT, cold plan cache) | 7.73 ms (single run) | — | 7 |
+| Warm, one plan, no allergies | 3.69 ms | 5.34 ms | 7 |
+| Warm, one plan, dairy (swaps) | 3.56 ms | 5.33 ms | 7 |
+| Batch of 5 plans, no allergies | 3.68 ms | 4.54 ms | 7 |
+| Batch of 5 plans, dairy | 3.60 ms | 4.20 ms | 7 |
+
+- **Fixed query count.** The loader issues the same 7 queries for one plan or five, so batching costs almost nothing extra.
+- **Indexes.** `EXPLAIN` shows index scans on `meal_plans_pkey`, `meal_plan_items_day_slot_unique`, `products_admin_status_idx`, `products_pkey`, `meal_plan_pricing_settings_pkey` and `product_variants_product_status_idx`. The only sequential scan is the intentional full read of `meal_costs` (one row per costed meal or option).
+- **No change made.** The loader is not slow, so no query, column list or index was changed, and there is no migration.
+
+**Limits (not measured).**
+- Network round trips, PostgREST, the Supabase Edge runtime (Deno cold start), the rate-limit RPC and the hosted database. On the hosted stack, expect the 7 queries' round trips (2–3 sequential waves) to dominate, not the engine.
+- A production-sized menu. The seed has only 4 available meals; the engine is O(slots × candidate meals × options).
+- No local Supabase or Docker was available, and no hosted function was called.
+
 # Post-Cycle-18 performance hardening
 
 Recorded 2026-09-04. No new feature cycle, deployment, push, migration, or commit.

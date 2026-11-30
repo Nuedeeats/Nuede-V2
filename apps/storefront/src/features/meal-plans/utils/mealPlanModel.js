@@ -1,6 +1,5 @@
 import {
   derivePlanAllergens,
-  findAllergyConflicts,
   planEndDate,
   recommendMealPlan,
   requiresAllergyGuidance,
@@ -41,13 +40,6 @@ export function allergenLabelList(keys = []) {
   return keys.flatMap((key) => (allergenLabels.has(key) ? [allergenLabels.get(key)] : []));
 }
 
-/** Accepts only non-negative, safely representable integer-kobo values. */
-function koboOrNull(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const number = Number(value);
-  return Number.isSafeInteger(number) && number >= 0 ? number : null;
-}
-
 /** Returns unique known keys from `values`, ordered like `allowed`. */
 function orderedKnown(values, allowed) {
   const present = new Set(Array.isArray(values) ? values : []);
@@ -58,6 +50,8 @@ function orderedKnown(values, allowed) {
  * Converts a public `meal_plans` row (with embedded `meal_plan_items`) into the
  * storefront model. Slots are put in breakfast, lunch, dinner, snack order and
  * items in day, then slot order. Unknown slots or malformed items are dropped.
+ * Meal Plan v2: there is no plan price here. The old fixed `price_kobo` is
+ * deprecated; the price always comes from the server quote.
  */
 export function normalizeMealPlanRow(row, imageUrlForPath = () => "") {
   const imagePath = row.image_path || null;
@@ -73,7 +67,6 @@ export function normalizeMealPlanRow(row, imageUrlForPath = () => "") {
     description: row.description || "",
     imagePath,
     imageUrl: imagePath ? imageUrlForPath(imagePath) : "",
-    priceKobo: koboOrNull(row.price_kobo),
     durationDays: Number(row.duration_days),
     includedSlots: orderedKnown(row.included_slots, MEAL_SLOT_KEYS),
     goalKeys: orderedKnown(row.goal_keys, GOALS.map(({ key }) => key)),
@@ -111,8 +104,9 @@ export function planShapeLabel(plan) {
  * - `allergens` (derived, never typed in) and `hasUnconfirmedAllergens`;
  * - `nutrition` from `calculateMealPlanNutrition` (`averageDaily` is per day);
  * - `isComplete`, `mealProblems`, `isOrderable` and `availability`.
- * A plan is orderable only when it is available, priced, fully scheduled and
- * every meal is currently orderable (assumption A11).
+ * A plan is orderable only when it is available, fully scheduled and every
+ * meal is currently orderable (assumption A11). Meal Plan v2: its price is
+ * the server quote's, so a price is no longer part of this check.
  */
 export function hydrateMealPlan(plan, products = []) {
   const productsById = new Map(products.map((product) => [product.id, product]));
@@ -149,8 +143,7 @@ export function hydrateMealPlan(plan, products = []) {
   const filled = new Set(meals.filter((meal) => meal.dayNumber <= plan.durationDays && plan.includedSlots.includes(meal.mealSlot)).map((meal) => `${meal.dayNumber}:${meal.mealSlot}`));
   const isComplete = expectedCount > 0 && filled.size === expectedCount;
   const mealProblems = meals.filter((meal) => meal.problem).map((meal) => ({ dayNumber: meal.dayNumber, mealSlot: meal.mealSlot, message: meal.problem }));
-  const priced = plan.priceKobo !== null;
-  const isOrderable = plan.status === "available" && priced && isComplete && mealProblems.length === 0;
+  const isOrderable = plan.status === "available" && isComplete && mealProblems.length === 0;
   const availability = plan.status === "sold_out" ? "sold_out" : isOrderable ? "available" : "unavailable";
 
   return {
@@ -178,41 +171,78 @@ export function hydrateMealPlans(plans = [], products = []) {
 }
 
 /**
- * Applies the allergy guidance rule to one plan and the customer's answers.
- * Returns the conflicting allergen keys and labels, the trimmed "other" text,
- * and whether guidance plus an acknowledgement tick is required. Free-text
- * allergies always require guidance (assumption A4).
+ * Applies the allergy guidance rule to the customer's answers. Meal Plan v2:
+ * selected allergens are swapped out of the plan (or the plan is blocked),
+ * so they never need an acknowledgement. Only "other allergies" free text,
+ * which can't be matched automatically (assumption A9), requires the
+ * guidance and the acknowledgement tick. Returns the trimmed "other" text
+ * and whether guidance is required. `plan` is accepted for call-site
+ * compatibility and no longer affects the result.
  */
-export function getAllergyGuidance(plan, { allergies = [], otherAllergies = "" } = {}) {
-  const conflicts = plan ? findAllergyConflicts(plan.allergens, allergies) : [];
+export function getAllergyGuidance(plan, { otherAllergies = "" } = {}) {
   const other = String(otherAllergies ?? "").trim();
   return Object.freeze({
-    conflicts,
-    conflictLabels: allergenLabelList(conflicts),
     otherAllergies: other,
-    required: requiresAllergyGuidance({ conflicts, otherAllergies: other }),
+    required: requiresAllergyGuidance({ otherAllergies: other }),
   });
 }
 
 /**
- * Recommends a plan for the customer's answers using the shared rule: never a
- * plan with a declared allergen; then goal match; then lowest sort order.
- * Returns `{ recommended, reason, allPlansConflict, conflictsById }` where
- * `reason` is customer-facing text explaining the match.
+ * Recommends a plan for the customer's answers using the shared rule.
+ *
+ * `resolutions` (Meal Plan v2) is an optional `Map` of plan ID →
+ * `{ unresolvedCount, substitutionCount }` from the browser swap preview
+ * (`previewPlanSubstitution` + `resolutionSummary`). With it, a plan is
+ * blocked only when a slot can't be made safe; its allergens are otherwise
+ * swapped out. Ranking: not blocked, goal match, fewer swaps, sort order.
+ * Without it (no allergies, or the catalog isn't loaded) the pre-v2 rule
+ * applies: never a plan with a declared allergen.
+ *
+ * Returns `{ recommended, reason, allPlansConflict, allPlansUnresolvable,
+ * conflictsById, resolutionById }`, where `reason` is customer-facing text.
+ * Pages show the dietitian guidance when `allPlansUnresolvable` (or, with no
+ * previews at all, `allPlansConflict`).
  */
-export function recommendForAnswers(plans = [], { goal = null, allergies = [], otherAllergies = "" } = {}) {
-  const result = recommendMealPlan(plans, { goal, allergies });
+export function recommendForAnswers(plans = [], { goal = null, allergies = [], otherAllergies = "" } = {}, resolutions = null) {
+  const candidates = resolutions
+    ? plans.map((plan) => (resolutions.get(plan.id) ? { ...plan, resolution: resolutions.get(plan.id) } : plan))
+    : plans;
+  const result = recommendMealPlan(candidates, { goal, allergies });
   const conflictsById = new Map(result.ranked.map((entry) => [entry.plan.id, entry.conflicts]));
+  const resolutionById = new Map(candidates.filter((plan) => plan.resolution).map((plan) => [plan.id, plan.resolution]));
   const recommended = result.recommended ? plans.find((plan) => plan.id === result.recommended.plan.id) || null : null;
   let reason = "";
   if (recommended) {
     const goalPart = goal && recommended.goalKeys.includes(goal)
       ? `Matches your goal: ${goalLabel(goal)}`
       : goal ? `Closest safe match for your goal: ${goalLabel(goal)}` : "Our first available plan";
-    const allergyPart = allergies.length ? "Contains none of your declared allergens" : "No declared allergens";
+    const swaps = resolutionById.get(recommended.id)?.substitutionCount ?? 0;
+    let allergyPart = "No declared allergens";
+    if (allergies.length) allergyPart = swaps > 0 ? adjustedForAllergiesText(swaps) : "Contains none of your declared allergens";
     reason = [goalPart, allergyPart, String(otherAllergies).trim() ? "We can't automatically check your other allergies" : ""].filter(Boolean).join(" · ");
   }
-  return Object.freeze({ recommended, reason, allPlansConflict: result.allPlansConflict, conflictsById });
+  return Object.freeze({
+    recommended,
+    reason,
+    allPlansConflict: result.allPlansConflict,
+    allPlansUnresolvable: result.allPlansUnresolvable === true,
+    conflictsById,
+    resolutionById,
+  });
+}
+
+/**
+ * Returns whether a recommendation result should show the dietitian
+ * guidance: with swap previews, when no orderable plan can be made safe
+ * (`allPlansUnresolvable`); without any preview, the pre-v2 conflict rule.
+ */
+export function needsDietitian(result) {
+  return result.resolutionById?.size ? result.allPlansUnresolvable : result.allPlansConflict;
+}
+
+/** Returns "Adjusted for your allergies (3 meals swapped)". */
+export function adjustedForAllergiesText(substitutionCount) {
+  return `Adjusted for your allergies (${substitutionCount} ${substitutionCount === 1 ? "meal" : "meals"} swapped)`;
 }
 
 /** Parses YYYY-MM-DD into a UTC Date, or null. */

@@ -4,9 +4,9 @@ import { checkoutFormSchema } from "@nuede/validation/checkout";
 import { AlertTriangle, LockKeyhole } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
-import { storefrontPaths } from "../app/routePaths.js";
+import { mealPlanPath, storefrontPaths } from "../app/routePaths.js";
 import { Container } from "../components/layout/Container.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/FeedbackStates.jsx";
@@ -19,16 +19,18 @@ import { PaystackCheckoutReady } from "../features/checkout/components/PaystackC
 import { PaymentMethodsSection } from "../features/checkout/components/PaymentMethodsSection.jsx";
 import { WhatsappOrderCreated } from "../features/checkout/components/WhatsappOrderCreated.jsx";
 import { useCheckoutRealtime, useCheckoutSettings, useDeliveryZones } from "../features/checkout/hooks/useCheckoutQueries.js";
-import { buildCheckoutSubmission, calculateDeliveryFee, calculateEstimatedTotal, CHECKOUT_SOURCE, getCheckoutReadiness, getEnabledPaymentMethods, parseCheckoutSource } from "../features/checkout/utils/checkoutModel.js";
+import { buildCheckoutSubmission, calculateDeliveryFee, calculateEstimatedTotal, CHECKOUT_SOURCE, getCheckoutReadiness, getEnabledPaymentMethods, mealPlanOrderErrorAction, parseCheckoutSource } from "../features/checkout/utils/checkoutModel.js";
 import { redirectToPaystackCheckout } from "../features/checkout/utils/paystackCheckout.js";
 import { openWhatsappHandoff } from "../features/checkout/utils/whatsappHandoff.js";
 import { useCart } from "../features/cart/context/cartContext.js";
 import { calculateCartSubtotal, calculateHydratedCartNutrition, hydrateCartItems } from "../features/cart/utils/cartModel.js";
+import { CHECKOUT_QUOTE_STATUS, useMealPlanCheckoutQuote } from "../features/meal-plans/hooks/useMealPlanCheckoutQuote.js";
 import { useMealPlans } from "../features/meal-plans/hooks/useMealPlans.js";
 import { useMealPlanSelection } from "../features/meal-plans/hooks/useMealPlanSelection.js";
 import { useStartDateRange } from "../features/meal-plans/hooks/useStartDateRange.js";
 import { getMealPlanCheckoutIssues, selectionPreferences } from "../features/meal-plans/utils/mealPlanCheckout.js";
 import { hydrateMealPlans } from "../features/meal-plans/utils/mealPlanModel.js";
+import { personalizePlan, QUOTE_STATUS, quoteToSubstitution, unresolvedMessageWithContact } from "../features/meal-plans/utils/mealPlanQuoteModel.js";
 import { useMenu } from "../features/menu/hooks/useMenu.js";
 
 const emptyList = Object.freeze([]);
@@ -84,20 +86,29 @@ export function CheckoutPage() {
   const cartNutrition = useMemo(() => calculateHydratedCartNutrition(hydratedCart), [hydratedCart]);
   const selection = mealPlanSelection.selection;
   const selectedPlan = mealPlans.plans.find((plan) => plan.id === selection.mealPlanId) || null;
-  const mealPlanIssues = isMealPlan ? getMealPlanCheckoutIssues({ selection, plan: selectedPlan, range: startDateRange }) : emptyList;
+  // Meal Plan v2: a fresh server quote on load; the price, swaps and
+  // signature sent with the order all come from it.
+  const checkoutQuote = useMealPlanCheckoutQuote({ planId: selectedPlan?.id ?? null, selection, update: mealPlanSelection.update, enabled: isMealPlan && mealPlanSelection.ready });
+  const quote = checkoutQuote.quote;
+  const personalPlan = useMemo(() => (selectedPlan ? personalizePlan(selectedPlan, products, quote ? quoteToSubstitution(quote) : null) : null), [selectedPlan, products, quote]);
+  const quoteState = { status: checkoutQuote.status, quote, code: checkoutQuote.errorCode };
+  const mealPlanIssues = isMealPlan ? getMealPlanCheckoutIssues({ selection, plan: selectedPlan, range: startDateRange, quote: quoteState }) : emptyList;
   const zones = deliveryQuery.data || emptyList;
   const enabledMethods = useMemo(() => getEnabledPaymentMethods(settingsQuery.data), [settingsQuery.data]);
   const selectedZone = zones.find((zone) => zone.id === selectedZoneId) || null;
   const sourceIssues = isMealPlan ? mealPlanIssues : cartIssues(hydratedCart);
   const sourceEmpty = isMealPlan ? !selection.mealPlanId : cart.items.length === 0;
-  // A fixed plan has one admin-set price, independent of its meals' prices.
-  const subtotalKobo = isMealPlan ? selectedPlan?.priceKobo ?? null : cartSubtotal.subtotalKobo;
-  const nutrition = isMealPlan ? selectedPlan?.nutrition.averageDaily : cartNutrition;
+  // Meal Plan v2: the plan price is the server quote's (meals total less the
+  // meal-plan discount), never a fixed admin price.
+  const subtotalKobo = isMealPlan ? quote?.subtotalKobo ?? null : cartSubtotal.subtotalKobo;
+  const nutrition = isMealPlan ? personalPlan?.nutrition.averageDaily : cartNutrition;
   // A plan is delivered every day, so it pays the zone fee once per plan day.
   const deliveryDays = isMealPlan ? selectedPlan?.durationDays ?? null : 1;
   const deliveryFeeKobo = selectedZone && deliveryDays ? calculateDeliveryFee(selectedZone.feeKobo, deliveryDays) : null;
   const totalKobo = deliveryFeeKobo === null ? null : calculateEstimatedTotal(subtotalKobo, deliveryFeeKobo);
-  const sourcePending = isMealPlan ? mealPlans.isPending || !mealPlanSelection.ready : menuQuery.isPending;
+  // The first quote is part of loading the plan; later refreshes keep the page.
+  const quotePending = isMealPlan && Boolean(selectedPlan) && checkoutQuote.status === QUOTE_STATUS.loading && !quote;
+  const sourcePending = isMealPlan ? mealPlans.isPending || !mealPlanSelection.ready || quotePending : menuQuery.isPending;
   const sourceError = isMealPlan ? mealPlans.isError : menuQuery.isError;
   const readiness = getCheckoutReadiness({ source, sourcePending, sourceError, sourceEmpty, sourceIssues, zonesPending: deliveryQuery.isPending, zonesError: deliveryQuery.isError, zone: selectedZone, settingsPending: settingsQuery.isPending, settingsError: settingsQuery.isError, enabledMethods, paymentMethod: selectedPaymentMethod });
 
@@ -167,23 +178,25 @@ export function CheckoutPage() {
       const liveCart = hydrateCartItems(cart.items, liveProducts);
       const liveSelection = mealPlanSelection.selection;
       const livePlan = isMealPlan ? hydrateMealPlans(plansResult.data || [], liveProducts).find((plan) => plan.id === liveSelection.mealPlanId) || null : null;
-      const liveSourceIssues = isMealPlan ? getMealPlanCheckoutIssues({ selection: liveSelection, plan: livePlan }) : cartIssues(liveCart);
+      const liveSourceIssues = isMealPlan ? getMealPlanCheckoutIssues({ selection: liveSelection, plan: livePlan, quote: quoteState }) : cartIssues(liveCart);
       const liveEmpty = isMealPlan ? !liveSelection.mealPlanId : cart.items.length === 0;
       if (liveEmpty || liveSourceIssues.length) {
         setDomainIssues(liveEmpty ? [{ code: "empty_source", message: isMealPlan ? "Choose a meal plan before trying again." : "Your basket is now empty. Add a meal before trying again." }] : liveSourceIssues);
         requestAnimationFrame(() => document.getElementById("checkout-issues-title")?.focus());
         return;
       }
-      // Meal plans send only the plan ID, start date and the customer's answers;
-      // the server loads the meals, price and allergens itself.
+      // Meal plans send only the plan ID, start date, the customer's answers and
+      // the signature of the quote they confirmed; the server loads the meals,
+      // swaps, price and allergens itself.
       const contract = buildCheckoutSubmission({
         source, customer: values, deliveryZoneId: liveZone.id, paymentMethod: values.paymentMethod, cartItems: cart.items,
         mealPlanId: liveSelection.mealPlanId, startDate: liveSelection.startDate, preferences: selectionPreferences(liveSelection),
+        quoteSignature: isMealPlan ? liveSelection.quoteSignature : undefined,
       });
       if (values.paymentMethod === "paystack") {
         const payment = await initializePaystackCheckout(contract);
-        // For a plan, the expected charge is the plan price plus delivery for each plan day.
-        const liveSubtotalKobo = isMealPlan ? livePlan.priceKobo : calculateCartSubtotal(liveCart).subtotalKobo;
+        // For a plan, the expected charge is the confirmed quote's plan price plus delivery for each plan day.
+        const liveSubtotalKobo = isMealPlan ? quote?.subtotalKobo ?? null : calculateCartSubtotal(liveCart).subtotalKobo;
         const liveDeliveryKobo = calculateDeliveryFee(liveZone.feeKobo, isMealPlan ? livePlan.durationDays : 1);
         const liveTotalKobo = liveDeliveryKobo === null ? null : calculateEstimatedTotal(liveSubtotalKobo, liveDeliveryKobo);
         const priceChanged = payment.amountKobo !== liveTotalKobo;
@@ -218,6 +231,23 @@ export function CheckoutPage() {
         requestAnimationFrame(() => document.getElementById("paystack-initialization-failed")?.focus());
         return;
       }
+      const planAction = isMealPlan && error instanceof CheckoutApiError ? mealPlanOrderErrorAction(error) : null;
+      if (planAction?.kind === "quote_changed") {
+        // 409: nothing was ordered. Show the fresh quote and require the
+        // customer to confirm it before submitting again.
+        if (!planAction.quote || !checkoutQuote.receiveServerQuote(planAction.quote)) {
+          void checkoutQuote.retry();
+          setDomainIssues([{ code: error.code, message: error.message }]);
+        }
+        requestAnimationFrame(() => (document.getElementById("checkout-meal-plan-quote-changed") || document.getElementById("checkout-issues-title"))?.focus());
+        return;
+      }
+      if (planAction?.kind === "no_safe_alternative") {
+        setDomainIssues([{ code: error.code, message: unresolvedMessageWithContact(planAction.unresolved) || error.message, link: selectedPlan ? { to: mealPlanPath(selectedPlan.slug), label: `Return to ${selectedPlan.name}` } : null }]);
+        void checkoutQuote.retry();
+        requestAnimationFrame(() => document.getElementById("checkout-issues-title")?.focus());
+        return;
+      }
       if (error instanceof CheckoutApiError && error.order?.orderReference) {
         setHandoff({ ...error.order, whatsapp: null, handoffError: error.message, automaticOpenBlocked: true });
         clearSource();
@@ -248,10 +278,10 @@ export function CheckoutPage() {
     <Container className="py-10 pb-44 sm:py-14 sm:pb-36 lg:pb-20 lg:py-18">
       <PageHeader eyebrow="Checkout" title="Review your order." description={`Check ${source === CHECKOUT_SOURCE.cart ? "your basket" : "your meal plan"}, add your delivery details, and choose how you'd like to pay.`} />
       {notice ? <p className="mt-6 flex gap-2 rounded-control border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-warning" role="alert"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{notice}</p> : null}
-      {domainIssues.length ? <section className="mt-6 rounded-control border border-red-200 bg-red-50 p-4" role="alert" aria-labelledby="checkout-issues-title"><h2 id="checkout-issues-title" tabIndex="-1" className="font-semibold text-danger outline-none">Checkout needs attention</h2><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-danger">{domainIssues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul></section> : null}
+      {domainIssues.length ? <section className="mt-6 rounded-control border border-red-200 bg-red-50 p-4" role="alert" aria-labelledby="checkout-issues-title"><h2 id="checkout-issues-title" tabIndex="-1" className="font-semibold text-danger outline-none">Checkout needs attention</h2><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-danger">{domainIssues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}{issue.link ? <> <Link className="font-semibold underline underline-offset-4" to={issue.link.to}>{issue.link.label}</Link></> : null}</li>)}</ul></section> : null}
       <form className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]" noValidate onSubmit={handleSubmit(submit)}>
         <div className="grid gap-6">
-          {isMealPlan ? <MealPlanCheckoutSection plan={selectedPlan} selection={selection} issues={mealPlanIssues} range={startDateRange} disabled={isSubmitting || submissionLocked} onStartDateChange={(startDate) => mealPlanSelection.update({ startDate })} onAcknowledgedChange={(allergyAcknowledged) => mealPlanSelection.update({ allergyAcknowledged })} /> : null}
+          {isMealPlan ? <MealPlanCheckoutSection plan={selectedPlan} selection={selection} issues={mealPlanIssues} range={startDateRange} disabled={isSubmitting || submissionLocked} checkoutQuote={checkoutQuote} products={products} onStartDateChange={(startDate) => mealPlanSelection.update({ startDate })} onAcknowledgedChange={(allergyAcknowledged) => mealPlanSelection.update({ allergyAcknowledged })} /> : null}
           {deliveryQuery.isPending ? <LoadingState title="Loading delivery areas" message="We're checking where we can deliver and the current fees." /> : null}
           {deliveryQuery.isError ? <ErrorState title="We couldn't load delivery areas" message="Please try again before continuing to checkout." action={<Button onClick={() => deliveryQuery.refetch()}>Try again</Button>} /> : null}
           {deliveryQuery.isSuccess && zones.length === 0 ? <EmptyState title="Delivery is temporarily unavailable" message="We don't have any delivery areas available right now. Please check back later." /> : null}
@@ -262,7 +292,7 @@ export function CheckoutPage() {
           {settingsQuery.isSuccess && enabledMethods.length > 0 ? <PaymentMethodsSection methods={enabledMethods} register={register} error={errors.paymentMethod?.message} disabled={isSubmitting} /> : null}
         </div>
         <aside className="grid gap-4 lg:sticky lg:top-24 lg:self-start" aria-label="Order summary and checkout action">
-          <CheckoutReview source={source} cartItems={hydratedCart} mealPlan={selectedPlan} mealPlanSelection={selection} nutrition={nutrition} subtotalKobo={subtotalKobo} selectedZone={selectedZone} deliveryDays={isMealPlan ? deliveryDays : null} deliveryFeeKobo={deliveryFeeKobo} totalKobo={totalKobo} />
+          <CheckoutReview source={source} cartItems={hydratedCart} mealPlan={personalPlan} mealPlanSelection={selection} mealPlanQuote={isMealPlan && checkoutQuote.status !== CHECKOUT_QUOTE_STATUS.changed ? quote : null} nutrition={nutrition} subtotalKobo={subtotalKobo} selectedZone={selectedZone} deliveryDays={isMealPlan ? deliveryDays : null} deliveryFeeKobo={deliveryFeeKobo} totalKobo={totalKobo} />
           {sourceIssues.length ? <p className="rounded-control bg-red-50 p-4 text-sm leading-6 text-danger" role="alert">{isMealPlan ? `Resolve ${sourceIssues.length} ${sourceIssues.length === 1 ? "issue" : "issues"} in Your meal plan before ordering.` : `Return to your basket to resolve ${sourceIssues.length} unavailable ${sourceIssues.length === 1 ? "selection" : "selections"}.`}</p> : null}
           <section className="rounded-control border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-brand-950" aria-labelledby="refund-policy-title">
             <h2 id="refund-policy-title" className="font-semibold">A quick note before you order</h2>

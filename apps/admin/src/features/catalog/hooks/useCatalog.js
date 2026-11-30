@@ -9,9 +9,11 @@ import {
   deleteVariant,
   listAddons,
   listCategories,
+  listMealCosts,
   listProducts,
   reorderVariants,
   saveGroupedProduct,
+  saveMealCost,
   saveVariant,
   setCategoryEnabled,
   updateAddon,
@@ -25,6 +27,9 @@ export const catalogQueryKeys = Object.freeze({
   categories: ["admin-catalog", "categories"],
   products: ["admin-catalog", "products"],
   addons: ["admin-catalog", "addons"],
+  // Admin-only cost prices (Meal Plan v2). Kept apart from products so no
+  // shared product cache ever holds cost data.
+  mealCosts: ["admin-catalog", "meal-costs"],
 });
 
 /** Provides the ordered category query used by catalog editors. */
@@ -77,11 +82,11 @@ export function useSaveGroupedProduct() { return useCatalogMutation(saveGroupedP
 /** Creates the product availability mutation. */
 export function useUpdateProductStatus() { return useCatalogMutation(updateProductStatus); }
 /** Creates the audited product-deletion mutation. */
-export function useDeleteProduct() { return useCatalogMutation(deleteProduct); }
+export function useDeleteProduct() { return useCatalogMutation(deleteProduct, [catalogQueryKeys.products, catalogQueryKeys.mealCosts]); }
 /** Creates the grouped-variant upsert mutation. */
 export function useSaveVariant() { return useCatalogMutation(saveVariant); }
 /** Creates the grouped-variant deletion mutation. */
-export function useDeleteVariant() { return useCatalogMutation(deleteVariant); }
+export function useDeleteVariant() { return useCatalogMutation(deleteVariant, [catalogQueryKeys.products, catalogQueryKeys.mealCosts]); }
 /** Creates the exact-set variant reorder mutation. */
 export function useReorderVariants() { return useCatalogMutation(reorderVariants); }
 /** Creates the add-on mutation and refreshes add-ons plus assigned products. */
@@ -95,4 +100,17 @@ export function useUpdateAddon() {
 /** Deletes an add-on and refreshes add-ons plus assigned products. */
 export function useDeleteAddon() {
   return useCatalogMutation(deleteAddon, [catalogQueryKeys.addons, catalogQueryKeys.products]);
+}
+
+/**
+ * Provides the admin-only cost prices. A permission failure is not retried and
+ * is surfaced as `error` so the UI can say costs are unavailable.
+ */
+export function useMealCosts() {
+  return useQuery({ queryKey: catalogQueryKeys.mealCosts, queryFn: listMealCosts, retry: false });
+}
+
+/** Sets, changes or clears one meal or option cost price. */
+export function useSaveMealCost() {
+  return useCatalogMutation(saveMealCost, [catalogQueryKeys.mealCosts]);
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { allergenListSchema } from "./mealPlans.js";
+import { allergenListSchema, mealSlotListSchema } from "./mealPlans.js";
 
 const moneyPattern = /^\d+(\.\d{1,2})?$/;
 const decimalPattern = /^\d+(\.\d{1,2})?$/;
@@ -70,6 +70,11 @@ const addonIdsSchema = z.array(uuidSchema).max(100, "Select no more than 100 add
 // empty list without the tick means "not yet reviewed", not "contains none".
 const allergensSchema = allergenListSchema.default([]);
 const allergensConfirmedSchema = z.boolean().default(false);
+// Meal Plan v2: the slots a meal may be swapped into. Options inherit them.
+const mealSlotsSchema = mealSlotListSchema.default([]);
+// Meal Plan v2: optional admin-only cost price. Blank means "no cost row".
+// It is saved separately to meal_costs, never with the product record.
+const costInputSchema = moneyInputSchema.default("");
 
 /**
  * Converts an admin-entered NGN decimal to exact integer kobo.
@@ -117,6 +122,8 @@ export const productFormSchema = z.object({
   addonIds: addonIdsSchema,
   allergens: allergensSchema,
   allergensConfirmed: allergensConfirmedSchema,
+  mealSlots: mealSlotsSchema,
+  costNgn: costInputSchema,
 }).superRefine((values, context) => {
   // These paired rules keep the UI representation compatible with database
   // constraints: orderable states have a price, while price_pending has none.
@@ -149,6 +156,7 @@ export const groupedProductFormSchema = z.object({
   addonIds: addonIdsSchema,
   allergens: allergensSchema,
   allergensConfirmed: allergensConfirmedSchema,
+  mealSlots: mealSlotsSchema,
 }).superRefine((values, context) => {
   // Automatic selection is only meaningful when it resolves to an explicit
   // default; the database separately verifies that variant belongs to the group.
@@ -174,6 +182,7 @@ export const variantFormSchema = z.object({
   sortOrder: z.string().trim().regex(integerPattern, "Enter a whole number of zero or more."),
   allergens: allergensSchema,
   allergensConfirmed: allergensConfirmedSchema,
+  costNgn: costInputSchema,
 }).superRefine((values, context) => {
   if (["available", "sold_out"].includes(values.availability) && values.priceNgn === "") {
     context.addIssue({

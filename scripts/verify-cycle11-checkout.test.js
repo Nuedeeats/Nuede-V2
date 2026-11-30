@@ -75,7 +75,8 @@ test("Cycle 11 builds selection-only cart and fixed meal-plan contracts", () => 
   assert.deepEqual(cart.items, [cartItem]);
   assert.doesNotMatch(JSON.stringify(cart), /subtotal|totalKobo|deliveryFee|priceKobo|nutrition/i);
 
-  // Fixed meal plans (Cycle 3): only the plan ID, start date and answers travel.
+  // Fixed meal plans (Cycle 3): only the plan ID, start date, answers and,
+  // from Meal Plan v2 (Cycle 9), the signature of the quote shown travel.
   const planned = buildCheckoutSubmission({
     source: "meal-plan",
     customer,
@@ -84,18 +85,22 @@ test("Cycle 11 builds selection-only cart and fixed meal-plan contracts", () => 
     mealPlanId,
     startDate: "2026-12-02",
     preferences: { goal: "build_muscle", allergies: ["dairy"], otherAllergies: "  sesame oil  ", allergyAcknowledged: true },
+    quoteSignature: "0a1b2c3d",
   });
   assert.equal(planned.orderType, "meal_plan");
   assert.equal(planned.mealPlanId, mealPlanId);
   assert.equal(planned.startDate, "2026-12-02");
+  assert.equal(planned.quoteSignature, "0a1b2c3d");
   assert.deepEqual(planned.preferences, { goal: "build_muscle", allergies: ["dairy"], otherAllergies: "sesame oil", allergyAcknowledged: true });
-  assert.deepEqual(Object.keys(planned).sort(), ["customer", "deliveryZoneId", "mealPlanId", "orderType", "paymentMethod", "preferences", "startDate"]);
+  assert.deepEqual(Object.keys(planned).sort(), ["customer", "deliveryZoneId", "mealPlanId", "orderType", "paymentMethod", "preferences", "quoteSignature", "startDate"]);
   assert.doesNotMatch(JSON.stringify(planned), /days|durationDays|productId|subtotal|priceKobo|nutrition/i);
   assert.equal(checkoutSubmissionSchema.safeParse(planned).success, true);
   // Missing answers default to "no goal, no allergies, not acknowledged".
-  const defaults = buildCheckoutSubmission({ source: "meal-plan", customer, deliveryZoneId: zoneId, paymentMethod: "whatsapp", mealPlanId, startDate: "2026-12-02" });
+  const defaults = buildCheckoutSubmission({ source: "meal-plan", customer, deliveryZoneId: zoneId, paymentMethod: "whatsapp", mealPlanId, startDate: "2026-12-02", quoteSignature: "0a1b2c3d" });
   assert.deepEqual(defaults.preferences, { goal: null, allergies: [], otherAllergies: "", allergyAcknowledged: false });
-  assert.throws(() => buildCheckoutSubmission({ source: "meal-plan", customer, deliveryZoneId: zoneId, paymentMethod: "whatsapp", mealPlanId: "not-a-plan", startDate: "2026-12-02" }));
+  assert.throws(() => buildCheckoutSubmission({ source: "meal-plan", customer, deliveryZoneId: zoneId, paymentMethod: "whatsapp", mealPlanId: "not-a-plan", startDate: "2026-12-02", quoteSignature: "0a1b2c3d" }));
+  // Meal Plan v2: the quote signature is required (the page supplies it from Cycle 10).
+  assert.throws(() => buildCheckoutSubmission({ source: "meal-plan", customer, deliveryZoneId: zoneId, paymentMethod: "whatsapp", mealPlanId, startDate: "2026-12-02" }));
 });
 
 test("checkout API maps every fixed meal-plan error code to customer copy", async () => {
@@ -141,9 +146,13 @@ test("meal-plan checkout orders a saved fixed plan and never sends prices or mea
   // Cycle 5 removed the "Coming soon" block; plan checkout uses the saved selection.
   assert.doesNotMatch(page, /Meal plans are coming soon|usePlanner|calculatePlannerSummary/);
   assert.match(page, /useMealPlanSelection\(\)/);
-  assert.match(page, /getMealPlanCheckoutIssues\(\{ selection: liveSelection, plan: livePlan \}\)/);
-  assert.match(page, /mealPlanId: liveSelection\.mealPlanId, startDate: liveSelection\.startDate, preferences: selectionPreferences\(liveSelection\)/);
-  assert.match(page, /const liveSubtotalKobo = isMealPlan \? livePlan\.priceKobo :/);
+  // Meal Plan v2 (Cycle 10): readiness includes the server quote, the contract
+  // carries the confirmed quote signature, and the expected Paystack charge is
+  // the quote's plan price (never the deprecated fixed plan price).
+  assert.match(page, /getMealPlanCheckoutIssues\(\{ selection: liveSelection, plan: livePlan, quote: quoteState \}\)/);
+  assert.match(page, /mealPlanId: liveSelection\.mealPlanId, startDate: liveSelection\.startDate, preferences: selectionPreferences\(liveSelection\),\s+quoteSignature: isMealPlan \? liveSelection\.quoteSignature : undefined,/);
+  assert.match(page, /const liveSubtotalKobo = isMealPlan \? quote\?\.subtotalKobo \?\? null :/);
+  assert.doesNotMatch(page, /priceKobo/, "no fixed plan price is read");
   assert.match(page, /Add meals to your basket from the menu/);
   assert.doesNotMatch(page, /Review meal plan|Return to meal planner|storefrontPaths\.planner/);
 });

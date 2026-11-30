@@ -3,6 +3,8 @@ import { groupedProductOrderabilityMessage } from "@nuede/domain/catalog";
 import { optionalNumber, parseNairaToKobo, slugifyProductName } from "@nuede/validation/catalog";
 import { ALLERGEN_KEYS, ALLERGENS } from "@nuede/validation/meal-plans";
 
+import { canonicalMealSlotKeys, costKoboToInput, matchesDataGapFilter } from "./mealCostUtils.js";
+
 const allergenLabels = new Map(ALLERGENS.map(({ key, label }) => [key, label]));
 
 export const allergenFilterOptions = Object.freeze([
@@ -79,6 +81,7 @@ export function productFormToRecord(values) {
     default_variant_id: null,
     allergens: canonicalAllergenKeys(values.allergens),
     allergens_confirmed: values.allergensConfirmed === true,
+    meal_slots: canonicalMealSlotKeys(values.mealSlots || []),
   };
 }
 
@@ -100,11 +103,12 @@ export function groupedProductFormToRecord(values) {
     default_variant_id: values.selectionMode === "automatic" ? values.defaultVariantId : null,
     allergens: canonicalAllergenKeys(values.allergens),
     allergens_confirmed: values.allergensConfirmed === true,
+    meal_slots: canonicalMealSlotKeys(values.mealSlots || []),
   };
 }
 
 /** Maps a standard product row into stable editor defaults. */
-export function productToFormValues(product, defaultCategoryId = "") {
+export function productToFormValues(product, defaultCategoryId = "", costKobo = null) {
   const visibility = ["hidden", "archived"].includes(product?.status) ? product.status : "shown";
   const availability = visibility === "shown"
     ? product?.status || "available"
@@ -127,6 +131,8 @@ export function productToFormValues(product, defaultCategoryId = "") {
     addonIds: product?.product_addon_assignments?.map((assignment) => assignment.addon_id) || [],
     allergens: canonicalAllergenKeys(product?.allergens || []),
     allergensConfirmed: product?.allergens_confirmed === true,
+    mealSlots: canonicalMealSlotKeys(product?.meal_slots || []),
+    costNgn: costKoboToInput(costKobo),
   };
 }
 
@@ -146,6 +152,7 @@ export function groupedProductToFormValues(product, defaultCategoryId = "") {
     addonIds: product?.product_addon_assignments?.map((assignment) => assignment.addon_id) || [],
     allergens: canonicalAllergenKeys(product?.allergens || []),
     allergensConfirmed: product?.allergens_confirmed === true,
+    mealSlots: canonicalMealSlotKeys(product?.meal_slots || []),
   };
 }
 
@@ -167,7 +174,7 @@ export function variantFormToRecord(values) {
 }
 
 /** Maps an optional variant row into editor defaults for create or update. */
-export function variantToFormValues(variant, nextSortOrder = 10) {
+export function variantToFormValues(variant, nextSortOrder = 10, costKobo = null) {
   const visibility = variant?.status === "hidden" ? "hidden" : "shown";
   return {
     name: variant?.name || "",
@@ -182,6 +189,7 @@ export function variantToFormValues(variant, nextSortOrder = 10) {
     sortOrder: String(variant?.sort_order ?? nextSortOrder),
     allergens: canonicalAllergenKeys(variant?.allergens || []),
     allergensConfirmed: variant?.allergens_confirmed === true,
+    costNgn: costKoboToInput(costKobo),
   };
 }
 
@@ -211,8 +219,12 @@ export function addonToFormValues(addon) {
   };
 }
 
-/** Applies admin catalog search, category, status, and product-type filters. */
-export function filterProducts(products, { search = "", category = "all", status = "all", type = "all", allergens = "all" }) {
+/**
+ * Applies admin catalog search, category, status, product-type, allergen and
+ * data-gap filters. `costIndex` comes from `indexMealCosts`; when it is null
+ * (costs not loaded) the "No cost price" filter matches nothing.
+ */
+export function filterProducts(products, { search = "", category = "all", status = "all", type = "all", allergens = "all", gaps = "all" }, { costIndex = null } = {}) {
   const normalizedSearch = search.trim().toLocaleLowerCase();
   return products.filter((product) => {
     const matchesSearch = normalizedSearch === ""
@@ -222,7 +234,8 @@ export function filterProducts(products, { search = "", category = "all", status
     const matchesType = type === "all" || product.product_type === type;
     const matchesAllergens = allergens === "all"
       || (allergens === "unconfirmed") === hasUnconfirmedAllergens(product);
-    return matchesSearch && matchesCategory && matchesStatus && matchesType && matchesAllergens;
+    return matchesSearch && matchesCategory && matchesStatus && matchesType && matchesAllergens
+      && matchesDataGapFilter(product, gaps, costIndex);
   });
 }
 

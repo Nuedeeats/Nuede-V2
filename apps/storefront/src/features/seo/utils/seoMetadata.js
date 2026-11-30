@@ -32,9 +32,12 @@ export function isIndexableProduct(product) {
   return Boolean(product?.slug && !["hidden", "archived", "price_pending"].includes(product.status));
 }
 
-/** Returns whether a public meal plan has its own indexable page (published and priced). */
+/**
+ * Returns whether a public meal plan has its own indexable page (published).
+ * Meal Plan v2: plans no longer carry a fixed price, so none is required.
+ */
 export function isIndexableMealPlan(plan) {
-  return Boolean(plan?.slug && ["available", "sold_out"].includes(plan.status) && Number.isSafeInteger(plan.priceKobo));
+  return Boolean(plan?.slug && ["available", "sold_out"].includes(plan.status));
 }
 
 export function createSeoMetadata(pathname, products = [], mealPlans = []) {

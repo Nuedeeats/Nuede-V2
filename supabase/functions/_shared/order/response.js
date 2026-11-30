@@ -110,6 +110,17 @@ export function buildSuccessResponse(request, snapshot, persisted) {
       startDate: snapshot.mealPlan.startDate,
       endDate: snapshot.mealPlan.endDate,
       goal: snapshot.mealPlan.goal,
+      // Meal Plan v2: the public price breakdown and the swaps made for the
+      // customer's allergies. Never cost totals, margins or pricing flags.
+      mealsTotalKobo: snapshot.mealPlan.mealsTotalKobo,
+      discountKobo: snapshot.mealPlan.discountKobo,
+      subtotalKobo: snapshot.mealPlan.subtotalKobo,
+      appliedDiscountBps: snapshot.mealPlan.appliedDiscountBps,
+      substitutions: snapshot.mealPlan.substitutions.map((swap) => ({
+        ...swap,
+        replaced: { ...swap.replaced },
+        allergens: [...swap.allergens],
+      })),
     } : null,
     // The customer's own answers, echoed so the confirmation and WhatsApp
     // message can show them. Null for basket orders, which ask no questions.

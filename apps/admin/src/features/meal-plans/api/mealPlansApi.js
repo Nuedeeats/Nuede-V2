@@ -5,9 +5,10 @@ const mealFields = "id,name,product_type,status,price_kobo,calories,protein_g,ca
 const optionFields = "id,product_id,name,status,price_kobo,calories,protein_g,carbohydrates_g,fat_g,allergens,allergens_confirmed";
 
 // One request returns every plan, its schedule and each scheduled meal's
-// current name, status, nutrition and allergens.
+// current name, status, nutrition and allergens. The deprecated plan
+// `price_kobo` is not read: Meal Plan v2 calculates the price from the meals.
 const planFields = [
-  "id", "slug", "name", "tagline", "description", "image_path", "price_kobo",
+  "id", "slug", "name", "tagline", "description", "image_path",
   "duration_days", "included_slots", "goal_keys", "status", "sort_order", "updated_at",
   `meal_plan_items(id,day_number,meal_slot,product_id,variant_id,product:products!meal_plan_items_product_fk(${mealFields}),variant:product_variants!meal_plan_items_variant_fk(${optionFields}))`,
 ].join(",");
@@ -39,7 +40,7 @@ async function readMealPlan(id) {
 }
 
 /**
- * Saves a plan's editable details (name, tagline, description, price, goals)
+ * Saves a plan's editable details (name, tagline, description, goals)
  * and an optional image change. The slug, length, slots and status are never
  * written here. A new image is uploaded before the row changes and removed
  * again if the row update fails; the old image is removed only after the

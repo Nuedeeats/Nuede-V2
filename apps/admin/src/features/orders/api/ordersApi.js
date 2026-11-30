@@ -34,7 +34,12 @@ export async function getOrdersPage(filters) {
   };
 }
 
-/** Loads a complete order and its immutable item snapshots by public reference. */
+/**
+ * Loads a complete order and its immutable item snapshots by public reference.
+ * Meal Plan v2 pricing and swap snapshots are included; they are null (or
+ * empty) on cart orders and on meal-plan orders placed before v2. The cost
+ * total and pricing flags are internal and are only shown in the admin.
+ */
 export async function getOrderByReference(orderReference) {
   const client = requireSupabase();
   const { data, error } = await client
@@ -47,9 +52,13 @@ export async function getOrderByReference(orderReference) {
       nutrition_completeness, meal_plan_start_date, meal_plan_end_date, created_at, updated_at,
       meal_plan_id, meal_plan_name, customer_goal, customer_allergies, customer_allergies_other,
       allergy_acknowledged,
+      meal_plan_meals_total_kobo, meal_plan_discount_kobo, meal_plan_discount_bps_applied,
+      meal_plan_cost_total_kobo, meal_plan_pricing_flags, meal_plan_substitution_count,
       order_items (
         id, product_name, variant_name, unit_base_price_kobo, quantity, line_total_kobo,
         calories, protein_g, carbohydrates_g, fat_g, scheduled_for, meal_slot, created_at,
+        replaced_product_id, replaced_variant_id, replaced_product_name, replaced_variant_name,
+        substitution_allergens,
         order_item_addons (
           id, addon_name, unit_price_kobo, calories, protein_g, carbohydrates_g, fat_g
         )

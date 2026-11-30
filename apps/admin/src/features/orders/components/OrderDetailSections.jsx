@@ -1,9 +1,17 @@
-import { CalendarDays, CreditCard, MapPin, PackageOpen, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, CreditCard, Lock, MapPin, PackageOpen, ReceiptText, TriangleAlert, UserRound } from "lucide-react";
 
 import { formatKobo } from "@nuede/domain/currency";
 import { Panel } from "../../../components/ui/AdminPrimitives.jsx";
 import { OrderStatusBadge } from "./OrderStatusBadge.jsx";
-import { customerGoalLabel, formatNutritionValue, formatOrderDate, orderAllergySummary, orderValueLabel } from "../utils/orderUtils.js";
+import { customerGoalLabel, formatNutritionValue, formatOrderDate, orderAllergySummary, orderItemSwap, orderMealPlanPricing, orderValueLabel } from "../utils/orderUtils.js";
+
+/**
+ * Meal Plan v2: the kitchen-facing swap line on a meal-plan order line, e.g.
+ * "Swapped from Creamy Chicken · Dairy". Text and icon, never colour alone.
+ */
+function SwapNotice({ swap }) {
+  return <p className="flex basis-full items-start gap-2 rounded-control border-2 border-warning bg-amber-50 px-3 py-2 text-sm font-bold text-warning"><ArrowLeftRight className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{swap.text}</span></p>;
+}
 
 /** Renders a consistent icon-labelled heading for an order detail section. */
 function SectionTitle({ icon: Icon, children }) {
@@ -64,7 +72,7 @@ export function OrderTotalsCard({ order }) {
 
 /** Renders every purchased item, variant, add-on, price, and nutrition snapshot. */
 export function OrderItemsCard({ items }) {
-  return <Panel className="p-5"><SectionTitle icon={PackageOpen}>Purchased items</SectionTitle><ul className="mt-4 divide-y divide-line">{items.map((item) => <li key={item.id} className="py-5 first:pt-0 last:pb-0"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold text-brand-950">{item.product_name}</h3>{item.variant_name ? <p className="mt-1 text-sm text-muted">Variant: {item.variant_name}</p> : null}<p className="mt-1 text-sm text-muted">Quantity {item.quantity} · base {formatKobo(item.unit_base_price_kobo)} each</p>{item.scheduled_for ? <p className="mt-1 text-sm text-brand-700">{formatOrderDate(`${item.scheduled_for}T12:00:00`, { dateOnly: true })} · {orderValueLabel(item.meal_slot)}</p> : null}</div><p className="font-semibold">{formatKobo(item.line_total_kobo)}</p></div>{item.order_item_addons?.length ? <div className="mt-4"><p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Selected add-ons</p><ul className="mt-2 grid gap-2 sm:grid-cols-2">{item.order_item_addons.map((addon) => <li key={addon.id} className="rounded-control bg-canvas px-3 py-2 text-sm"><div className="flex justify-between gap-3"><span>{addon.addon_name}</span><span className="font-semibold">{formatKobo(addon.unit_price_kobo)}</span></div><p className="mt-1 text-xs text-muted">{formatNutritionValue(addon.calories, " kcal")} · P {formatNutritionValue(addon.protein_g, "g")} · C {formatNutritionValue(addon.carbohydrates_g, "g")} · F {formatNutritionValue(addon.fat_g, "g")}</p></li>)}</ul></div> : <p className="mt-3 text-sm text-muted">No add-ons selected.</p>}<div className="mt-4 rounded-control bg-canvas p-3"><NutritionSummary record={item} /></div></li>)}</ul></Panel>;
+  return <Panel className="p-5"><SectionTitle icon={PackageOpen}>Purchased items</SectionTitle><ul className="mt-4 divide-y divide-line">{items.map((item) => <li key={item.id} className="py-5 first:pt-0 last:pb-0"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold text-brand-950">{item.product_name}</h3>{item.variant_name ? <p className="mt-1 text-sm text-muted">Variant: {item.variant_name}</p> : null}<p className="mt-1 text-sm text-muted">Quantity {item.quantity} · base {formatKobo(item.unit_base_price_kobo)} each</p>{item.scheduled_for ? <p className="mt-1 text-sm text-brand-700">{formatOrderDate(`${item.scheduled_for}T12:00:00`, { dateOnly: true })} · {orderValueLabel(item.meal_slot)}</p> : null}{orderItemSwap(item) ? <div className="mt-2"><SwapNotice swap={orderItemSwap(item)} /></div> : null}</div><p className="font-semibold">{formatKobo(item.line_total_kobo)}</p></div>{item.order_item_addons?.length ? <div className="mt-4"><p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Selected add-ons</p><ul className="mt-2 grid gap-2 sm:grid-cols-2">{item.order_item_addons.map((addon) => <li key={addon.id} className="rounded-control bg-canvas px-3 py-2 text-sm"><div className="flex justify-between gap-3"><span>{addon.addon_name}</span><span className="font-semibold">{formatKobo(addon.unit_price_kobo)}</span></div><p className="mt-1 text-xs text-muted">{formatNutritionValue(addon.calories, " kcal")} · P {formatNutritionValue(addon.protein_g, "g")} · C {formatNutritionValue(addon.carbohydrates_g, "g")} · F {formatNutritionValue(addon.fat_g, "g")}</p></li>)}</ul></div> : <p className="mt-3 text-sm text-muted">No add-ons selected.</p>}<div className="mt-4 rounded-control bg-canvas p-3"><NutritionSummary record={item} /></div></li>)}</ul></Panel>;
 }
 
 /** Renders a meal-plan order's plan name, dates and goal above its day-by-day meals. */
@@ -79,7 +87,36 @@ export function MealPlanScheduleCard({ order }) {
   const duration = order.meal_plan_start_date && order.meal_plan_end_date
     ? Math.round((new Date(`${order.meal_plan_end_date}T12:00:00`) - new Date(`${order.meal_plan_start_date}T12:00:00`)) / 86_400_000) + 1
     : null;
-  return <Panel className="p-5"><SectionTitle icon={CalendarDays}>Meal plan</SectionTitle><DefinitionList entries={[["Plan", order.meal_plan_name || "Not recorded"], ["Dates", `${duration ? `${duration} days · ` : ""}${formatOrderDate(`${order.meal_plan_start_date}T12:00:00`, { dateOnly: true })} to ${formatOrderDate(`${order.meal_plan_end_date}T12:00:00`, { dateOnly: true })}`], ["Customer goal", customerGoalLabel(order.customer_goal) || "Not chosen"]]} /><h3 className="mt-5 text-sm font-bold uppercase tracking-[0.12em] text-muted">Day-by-day meals</h3><div className="mt-4 grid gap-4">{Object.entries(days).map(([date, items]) => <section key={date} className="rounded-control border border-line p-4"><h3 className="font-semibold text-brand-950">{date === "Unscheduled" ? date : formatOrderDate(`${date}T12:00:00`, { dateOnly: true })}</h3><ul className="mt-3 grid gap-2">{items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 text-sm"><span><strong>{orderValueLabel(item.meal_slot)}</strong> · {item.product_name}{item.variant_name ? ` — ${item.variant_name}` : ""}{item.order_item_addons?.length ? ` · ${item.order_item_addons.map((addon) => addon.addon_name).join(", ")}` : ""}</span><span>Qty {item.quantity}</span></li>)}</ul></section>)}</div><p className="mt-4 text-xs text-muted">Schedule is read from the permanent order snapshot, never browser storage.</p></Panel>;
+  const swapCount = order.order_items.filter((item) => orderItemSwap(item)).length;
+  return <Panel className="p-5"><SectionTitle icon={CalendarDays}>Meal plan</SectionTitle><DefinitionList entries={[["Plan", order.meal_plan_name || "Not recorded"], ["Dates", `${duration ? `${duration} days · ` : ""}${formatOrderDate(`${order.meal_plan_start_date}T12:00:00`, { dateOnly: true })} to ${formatOrderDate(`${order.meal_plan_end_date}T12:00:00`, { dateOnly: true })}`], ["Customer goal", customerGoalLabel(order.customer_goal) || "Not chosen"]]} />{swapCount ? <p className="mt-5 flex items-center gap-2 rounded-control border-2 border-warning bg-amber-50 p-3 text-sm font-bold text-warning" role="note"><ArrowLeftRight className="size-4 shrink-0" aria-hidden="true" />{swapCount} {swapCount === 1 ? "meal was" : "meals were"} swapped for the customer's allergies. Prepare the swapped meals shown below, not the plan's usual meals.</p> : null}<h3 className="mt-5 text-sm font-bold uppercase tracking-[0.12em] text-muted">Day-by-day meals</h3><div className="mt-4 grid gap-4">{Object.entries(days).map(([date, items]) => <section key={date} className="rounded-control border border-line p-4"><h3 className="font-semibold text-brand-950">{date === "Unscheduled" ? date : formatOrderDate(`${date}T12:00:00`, { dateOnly: true })}</h3><ul className="mt-3 grid gap-2">{items.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 text-sm"><span><strong>{orderValueLabel(item.meal_slot)}</strong> · {item.product_name}{item.variant_name ? ` — ${item.variant_name}` : ""}{item.order_item_addons?.length ? ` · ${item.order_item_addons.map((addon) => addon.addon_name).join(", ")}` : ""}</span><span>Qty {item.quantity}</span>{orderItemSwap(item) ? <SwapNotice swap={orderItemSwap(item)} /> : null}</li>)}</ul></section>)}</div><p className="mt-4 text-xs text-muted">Schedule is read from the permanent order snapshot, never browser storage.</p></Panel>;
+}
+
+/**
+ * Meal Plan v2: a meal-plan order's stored price breakdown, and its cost
+ * total, margin and pricing flags in a block labelled internal. Renders
+ * nothing for cart orders or meal-plan orders placed before v2.
+ */
+export function MealPlanPricingCard({ order }) {
+  const pricing = orderMealPlanPricing(order);
+  if (!pricing) return null;
+  const { internal } = pricing;
+  return <Panel className="p-5"><SectionTitle icon={ReceiptText}>Meal plan price</SectionTitle>
+    <DefinitionList entries={[
+      ["Meals total", formatKobo(pricing.mealsTotalKobo)],
+      ["Plan discount", pricing.discountKobo > 0 ? `−${formatKobo(pricing.discountKobo)} (${pricing.discountLabel})` : "None"],
+      ["Subtotal (plan price)", formatKobo(pricing.subtotalKobo)],
+      ["Delivery", formatKobo(pricing.deliveryFeeKobo)],
+      ["Total", formatKobo(pricing.totalKobo)],
+    ]} />
+    <section className="mt-5 rounded-control border border-dashed border-line bg-canvas p-4" aria-labelledby="order-internal-pricing-heading">
+      <h3 id="order-internal-pricing-heading" className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.12em] text-muted"><Lock className="size-4" aria-hidden="true" />Internal: never shown to customers</h3>
+      <DefinitionList entries={[
+        ["Cost total", formatKobo(internal.costTotalKobo, "Missing cost prices")],
+        ["Margin at the customer price", internal.marginLabel],
+      ]} />
+      {internal.warnings.length ? <ul className="mt-4 grid gap-2" aria-label="Pricing flags">{internal.warnings.map((warning) => <li key={warning.flag} className="flex items-start gap-2 text-sm text-warning"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{warning.message}</li>)}</ul> : <p className="mt-4 text-sm text-muted">No pricing flags.</p>}
+    </section>
+  </Panel>;
 }
 
 /** Renders payment method, status, and provider references for support use. */
