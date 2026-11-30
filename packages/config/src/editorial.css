@@ -1,0 +1,131 @@
+/*
+ * Shared editorial design language (2026 redesign) for the storefront and admin.
+ * Import after brand.css. Colors stay in brand.css; this file owns shape, type,
+ * label utilities and motion. App-specific rhythm (gutters, section spacing)
+ * stays in each application's stylesheet.
+ */
+@theme {
+  /* Square geometry throughout. */
+  --radius-control: 0;
+  --radius-card: 0;
+  --radius-dialog: 0;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+
+  /* Letter spacing. */
+  --tracking-eyebrow: 0.3em;
+  --tracking-label: 0.18em;
+  --tracking-nav: 0.16em;
+  --tracking-heading: -0.03em;
+  --tracking-display: -0.04em;
+
+  /* Type scale. */
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1.6;
+  --text-display-xl: clamp(2.875rem, 7.2vw, 6.75rem);
+  --text-display-xl--line-height: 1;
+  --text-display-lg: clamp(2.75rem, 6vw, 5.75rem);
+  --text-display-lg--line-height: 1.02;
+  --text-display-md: clamp(2.125rem, 4vw, 3.5rem);
+  --text-display-md--line-height: 1.08;
+  --text-display-sm: clamp(1.5rem, 2.6vw, 2.25rem);
+  --text-display-sm--line-height: 1.45;
+  --leading-editorial: 1.85;
+
+  /* Motion: one soft deceleration curve and short durations keep feedback quiet. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-heart-pop: heart-pop 380ms var(--ease-out-soft);
+}
+
+/* Press feedback for clickable controls: eased color changes and a slight scale on press. */
+@utility press {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out-soft);
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  /* Keyboard focus shows at once rather than fading in (property, not duration, so the reduced-motion override cannot reintroduce a fade). */
+  &:focus-visible {
+    transition-property: none;
+  }
+}
+
+/* Small uppercase section label; pair with a text color utility. */
+@utility eyebrow {
+  font-size: var(--text-micro);
+  line-height: 1.6;
+  font-weight: 500;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+}
+
+/* Uppercase tracking for buttons, navigation and metadata; size and weight stay explicit utilities. */
+@utility label-caps {
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+@keyframes fade-rise {
+  from { opacity: 0; transform: translateY(0.75rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+/* Dialogs and their backdrop ease in on open; closing stays instant so focus and tests see it close at once. */
+dialog[open] {
+  animation: fade-rise 280ms var(--ease-out-soft);
+}
+
+dialog[open]::backdrop {
+  animation: fade-in 280ms var(--ease-out-soft);
+}
+
+.toast-enter {
+  animation: fade-rise 300ms var(--ease-out-soft);
+}
+
+/* Disclosures expand smoothly where the browser can animate to an automatic height. */
+@supports (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 320ms var(--ease-out-soft), content-visibility 320ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none !important;
+  }
+
+  /* An app's universal reduced-motion selector does not reach this pseudo-element. */
+  details::details-content {
+    transition: none !important;
+  }
+}

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@nuede/config/brand.css";
+@import "@nuede/config/editorial.css";
 
 @layer base {
   * { box-sizing: border-box; }
@@ -8,6 +9,9 @@
   button, a, input, select, textarea { outline: none; }
   :focus-visible { outline: 2px solid var(--color-brand-700); outline-offset: 3px; }
   ::selection { background: var(--color-brand-100); color: var(--color-brand-950); }
+  /* Display headings are light and tightly tracked; explicit weight utilities still win. */
+  .font-display { font-weight: 300; letter-spacing: var(--tracking-heading); }
+  h1, h2, h3 { text-wrap: balance; }
 }
 
 dialog::backdrop { background: rgb(16 35 24 / 0.55); backdrop-filter: blur(3px); }
