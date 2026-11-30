@@ -19,6 +19,10 @@ if (prerenderData) {
   queryClient.setQueryData(menuQueryKeys.redirects, prerenderData.redirects || []);
   queryClient.setQueryData(mealPlanQueryKeys.all, prerenderData.mealPlans || []);
   queryClient.setQueryData(menuQueryKeys.bestSellers, prerenderData.bestSellers || []);
+  // The prerendered data dates from the build. Mark it stale (without fetching yet) so each query
+  // shows it for hydration and then loads the live data as soon as its page mounts, instead of
+  // trusting the build's snapshot for the first 30 seconds (for example, best sellers missing).
+  queryClient.invalidateQueries({ refetchType: "none" });
   globalThis.__NUEDE_PRERENDER_HYDRATION__ = true;
 }
 const application = (
