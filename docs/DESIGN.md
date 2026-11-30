@@ -2,7 +2,7 @@
 
 ## 2026 storefront redesign (supersedes the storefront shape and type notes below)
 
-The storefront follows the editorial redesign recorded in `REDESIGN_PLAN.md`. Colors are unchanged; only shape, rhythm and type moved. The tokens live in `apps/storefront/src/styles.css` (storefront only, so admin keeps its radii):
+The storefront follows the editorial redesign recorded in `REDESIGN_PLAN.md`, and the admin console now shares the same language. Colors are unchanged; only shape, type and motion moved. Shared tokens, the `eyebrow` / `label-caps` / `press` utilities and the dialog, toast and disclosure motion live in `packages/config/src/editorial.css`, imported by both apps after `brand.css`. Storefront-only rhythm (gutters, section spacing, photo zoom, hero entrance) stays in `apps/storefront/src/styles.css`; the admin keeps its denser operational spacing.
 
 - Square geometry: `--radius-control`, `--radius-card`, `--radius-dialog` and the Tailwind radius scale are `0` in the storefront.
 - Type: Poppins Light (300, self-hosted) for `font-display` headings with tight tracking; display sizes `text-display-xl/lg/md/sm`; `eyebrow` and `label-caps` utilities for uppercase tracked labels; buttons are 11–12px uppercase.
