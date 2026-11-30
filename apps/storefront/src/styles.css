@@ -44,6 +44,32 @@
   --text-display-sm: clamp(1.5rem, 2.6vw, 2.25rem);
   --text-display-sm--line-height: 1.45;
   --leading-editorial: 1.85;
+
+  /* Motion: one soft deceleration curve and short durations keep feedback quiet. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-heart-pop: heart-pop 380ms var(--ease-out-soft);
+}
+
+/* Press feedback for clickable controls: eased color changes and a slight scale on press. */
+@utility press {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out-soft);
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+/* Slow, slight photo zoom while a card is hovered. */
+@utility image-zoom {
+  & img {
+    transition: opacity 300ms ease-out, transform 700ms var(--ease-out-soft);
+  }
+
+  &:hover img {
+    transform: scale(1.03);
+  }
 }
 
 /* Small uppercase section label; pair with a text color utility. */
@@ -130,7 +156,53 @@ dialog::backdrop {
   from { opacity: 0; transform: translateY(0.5rem); }
   to { opacity: 1; transform: translateY(0); }
 }
-.hero-enter { animation: hero-enter 300ms ease-out; }
+.hero-enter { animation: hero-enter 450ms var(--ease-out-soft); }
+
+@keyframes fade-rise {
+  from { opacity: 0; transform: translateY(0.75rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+/* Dialogs and their backdrop ease in on open; closing stays instant so focus and tests see it close at once. */
+dialog[open] {
+  animation: fade-rise 280ms var(--ease-out-soft);
+}
+
+dialog[open]::backdrop {
+  animation: fade-in 280ms var(--ease-out-soft);
+}
+
+.toast-enter {
+  animation: fade-rise 300ms var(--ease-out-soft);
+}
+
+/* Disclosure answers expand smoothly where the browser can animate to an automatic height. */
+@supports (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 320ms var(--ease-out-soft), content-visibility 320ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -144,5 +216,15 @@ dialog::backdrop {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+
+  .press:active:not(:disabled),
+  .image-zoom:hover img {
+    transform: none !important;
+  }
+
+  /* The universal selector above does not reach this pseudo-element. */
+  details::details-content {
+    transition: none !important;
   }
 }

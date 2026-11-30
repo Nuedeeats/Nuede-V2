@@ -55,7 +55,7 @@ export function StorefrontHeader() {
         </div>
         <Brand />
         <div className="flex items-center justify-end">
-          <button className="group label-caps inline-flex min-h-12 items-center gap-3 rounded-control border border-brand-950 px-3 text-xs font-medium text-brand-950 transition-colors hover:bg-brand-950 hover:text-white sm:px-5" type="button" onClick={() => setCartOpen(true)} aria-label={`Open basket, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} aria-haspopup="dialog" aria-expanded={cartOpen}>
+          <button className="group label-caps inline-flex min-h-12 items-center gap-3 rounded-control border border-brand-950 px-3 text-xs font-medium text-brand-950 press hover:bg-brand-950 hover:text-white sm:px-5" type="button" onClick={() => setCartOpen(true)} aria-label={`Open basket, ${itemCount} ${itemCount === 1 ? "item" : "items"}`} aria-haspopup="dialog" aria-expanded={cartOpen}>
             <ShoppingBasket className="size-5 sm:hidden" strokeWidth={1.5} aria-hidden="true" />
             <span className="hidden sm:inline">Basket</span>
             <span className="grid min-w-6 place-items-center bg-brand-950 px-1.5 text-micro font-semibold leading-6 tracking-normal text-brand-pale-yellow transition-colors group-hover:bg-brand-pale-yellow group-hover:text-brand-950" aria-hidden="true">{itemCount}</span>

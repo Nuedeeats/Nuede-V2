@@ -22,7 +22,7 @@ export function StorefrontFooter() {
           {iconLinks.map((link) => {
             const Icon = contactIcons[link.kind];
             return <li key={link.kind}><a
-              className="inline-flex size-11 items-center justify-center border border-white/40 text-white transition-colors hover:border-brand-pale-yellow hover:bg-brand-pale-yellow hover:text-brand-950 focus-visible:border-brand-pale-yellow focus-visible:bg-transparent focus-visible:text-brand-pale-yellow focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand-pale-yellow"
+              className="inline-flex size-11 items-center justify-center border border-white/40 text-white press hover:border-brand-pale-yellow hover:bg-brand-pale-yellow hover:text-brand-950 focus-visible:border-brand-pale-yellow focus-visible:bg-transparent focus-visible:text-brand-pale-yellow focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand-pale-yellow"
               href={link.href}
               aria-label={link.ariaLabel}
               title={link.ariaLabel}

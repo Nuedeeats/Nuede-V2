@@ -12,7 +12,7 @@ const quickFilters = Object.freeze([
 
 /** Renders an accessible pressed-state chip for one menu filter. */
 function ToggleChip({ pressed, children, ...props }) {
-  return <button type="button" aria-pressed={pressed} className={`label-caps min-h-11 shrink-0 rounded-control border px-5 text-micro font-medium transition-colors ${pressed ? "border-brand-950 bg-brand-950 text-white" : "border-line bg-transparent text-brand-950 hover:border-brand-950"}`} {...props}>{children}</button>;
+  return <button type="button" aria-pressed={pressed} className={`label-caps min-h-11 shrink-0 rounded-control border px-5 text-micro font-medium press ${pressed ? "border-brand-950 bg-brand-950 text-white" : "border-line bg-transparent text-brand-950 hover:border-brand-950"}`} {...props}>{children}</button>;
 }
 
 /** Renders search, category, dietary filters, result count, and reset controls. */

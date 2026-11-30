@@ -20,7 +20,7 @@ const sizes = {
 function buttonClasses({ variant = "primary", size = "medium", className = "" }) {
   // A text link carries no box padding, so sizes apply only to boxed variants.
   const sizing = variant === "link" ? "text-micro" : sizes[size];
-  return `label-caps font-medium inline-flex items-center justify-center gap-3 rounded-control text-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizing} ${className}`;
+  return `label-caps font-medium inline-flex items-center justify-center gap-3 rounded-control text-center press disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizing} ${className}`;
 }
 
 /** Renders a consistent native button, internal link, or external link. */
@@ -52,7 +52,7 @@ export function Button({ to, href, type = "button", busy = false, variant = "pri
 export function IconButton({ label, children, className = "", ...props }) {
   return (
     <button
-      className={`inline-grid size-11 place-items-center rounded-control border border-brand-950 bg-transparent text-brand-950 transition-colors hover:bg-brand-950 hover:text-white active:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-grid size-11 place-items-center rounded-control border border-brand-950 bg-transparent text-brand-950 press hover:bg-brand-950 hover:text-white active:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       type="button"
       aria-label={label}
       {...props}

@@ -46,7 +46,7 @@ export const MenuProductCard = memo(function MenuProductCard({ product, onOpenDe
     : `${product.pricePrefix}${formatKobo(product.priceKobo)}`;
 
   return (
-    <Card className={`flex min-w-0 flex-col border-0! bg-transparent! ${product.isOrderable ? "" : "[&_img]:saturate-50"}`} aria-labelledby={`menu-product-${product.id}`}>
+    <Card className={`image-zoom flex min-w-0 flex-col border-0! bg-transparent! ${product.isOrderable ? "" : "[&_img]:saturate-50"}`} aria-labelledby={`menu-product-${product.id}`}>
       <ProductImage key={product.imageUrl || "missing"} src={product.imageUrl} alt={product.name} eager={eager} className="aspect-[4/5]!" />
       <div className="flex flex-1 flex-col pt-7">
         <div className="flex flex-wrap items-center justify-between gap-2">

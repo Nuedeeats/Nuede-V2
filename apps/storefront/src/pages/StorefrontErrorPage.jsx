@@ -23,11 +23,11 @@ export function StorefrontErrorPage() {
           <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-muted sm:text-base">The page ran into an unexpected problem. Check your connection, then try loading it again.</p>
 
           <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-            <button className="label-caps inline-flex min-h-12 items-center justify-center gap-3 rounded-control bg-brand-950 px-6 text-micro font-medium text-white transition-colors hover:bg-brand-700" type="button" onClick={() => window.location.reload()}>
+            <button className="label-caps inline-flex min-h-12 items-center justify-center gap-3 rounded-control bg-brand-950 px-6 text-micro font-medium text-white press hover:bg-brand-700" type="button" onClick={() => window.location.reload()}>
               <RotateCcw className="size-4" aria-hidden="true" />
               Try again
             </button>
-            <a className="label-caps inline-flex min-h-12 items-center justify-center gap-3 rounded-control border border-brand-950 bg-surface px-6 text-micro font-medium text-brand-950 transition-colors hover:bg-brand-950 hover:text-white" href="/">
+            <a className="label-caps inline-flex min-h-12 items-center justify-center gap-3 rounded-control border border-brand-950 bg-surface px-6 text-micro font-medium text-brand-950 press hover:bg-brand-950 hover:text-white" href="/">
               <Home className="size-4" aria-hidden="true" />
               Go to the homepage
             </a>

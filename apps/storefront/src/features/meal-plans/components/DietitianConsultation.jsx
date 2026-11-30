@@ -30,7 +30,7 @@ export function DietitianConsultation({ allPlansConflict = false, className = ""
         </div>
       </div>
       <a
-        className="label-caps mt-6 inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-control bg-brand-950 px-4 text-micro font-medium text-white transition-colors hover:bg-brand-700"
+        className="label-caps mt-6 inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-control bg-brand-950 px-4 text-micro font-medium text-white press hover:bg-brand-700"
         href={DIETITIAN_TEL_HREF}
         aria-label={`Call our dietitian at ${DIETITIAN_PHONE}`}
       >

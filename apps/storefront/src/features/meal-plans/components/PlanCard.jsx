@@ -26,7 +26,7 @@ export function PlanCard({ plan, priceEntry, onRetryPrice, resolution = null, re
   const swapped = resolution && resolution.unresolvedCount === 0 && resolution.substitutionCount > 0;
   const blocked = resolution && resolution.unresolvedCount > 0;
   return (
-    <Card className="flex h-full flex-col overflow-hidden" aria-labelledby={headingId}>
+    <Card className="image-zoom flex h-full flex-col overflow-hidden" aria-labelledby={headingId}>
       <ProductImage src={plan.imageUrl} alt={plan.name} className="rounded-none" />
       <div className="flex flex-1 flex-col p-6 sm:p-8">
         <div className="flex flex-wrap gap-2">
