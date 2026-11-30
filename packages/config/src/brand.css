@@ -1,4 +1,13 @@
 /* Self-hosted Poppins: copyright and SIL Open Font License in fonts/OFL.txt. */
+/* Light (300) carries the storefront's editorial display headings. */
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("./fonts/Poppins-Light.ttf") format("truetype");
+}
+
 @font-face {
   font-family: "Poppins";
   font-style: normal;
