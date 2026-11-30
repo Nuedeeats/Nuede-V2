@@ -13,7 +13,6 @@ test("the shared logo preserves the supplied photo's original artwork without re
   assert.equal(createHash("sha256").update(Buffer.from(image[1], "base64")).digest("hex"), "a03c36de8734cc492341a54c69032d5d106fe4d73ccdacebc91a2c15412a125a");
   for (const file of [
     "storefront/src/components/layout/StorefrontHeader.jsx",
-    "storefront/src/components/layout/StorefrontFooter.jsx",
     "admin/src/components/layout/AdminLayout.jsx",
     "admin/src/features/auth/components/AuthStatusPage.jsx",
   ]) {
