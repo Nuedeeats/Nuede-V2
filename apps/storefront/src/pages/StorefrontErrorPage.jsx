@@ -10,7 +10,7 @@ export function StorefrontErrorPage() {
       <div className="absolute -bottom-28 -left-20 size-80 bg-brand-100 blur-3xl" aria-hidden="true" />
 
       <div className="relative w-full max-w-2xl">
-        <a className="mx-auto flex w-fit min-h-12 items-center" href="/" aria-label="Nuede home">
+        <a className="mx-auto flex w-fit min-h-12 items-center [&_img]:mix-blend-multiply" href="/" aria-label="Nuede home">
           <img src={nuedeLogo} alt="Nuede" width="374" height="112" className="h-auto w-36" />
         </a>
 

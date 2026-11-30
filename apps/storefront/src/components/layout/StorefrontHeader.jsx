@@ -10,10 +10,10 @@ import { Dialog } from "../ui/Dialog.jsx";
 import { IconButton } from "../ui/Button.jsx";
 import { Container } from "./Container.jsx";
 
-/** Renders the linked Nuede wordmark. */
+/** Renders the linked Nuede wordmark; multiply blends the artwork's white JPEG background into the canvas header. */
 function Brand() {
   return (
-    <Link className="inline-flex min-h-11 items-center gap-2 text-brand-950" to={storefrontPaths.home} aria-label="Nuede home">
+    <Link className="inline-flex min-h-11 items-center gap-2 text-brand-950 [&_img]:mix-blend-multiply" to={storefrontPaths.home} aria-label="Nuede home">
       <img src={nuedeLogo} alt="Nuede" width="374" height="112" className="h-auto w-32 shrink-0" />
     </Link>
   );
